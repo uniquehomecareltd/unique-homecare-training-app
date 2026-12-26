@@ -335,6 +335,17 @@ export async function runTrainingExpiryNotifications(
     ): ClaimedEmailJob | null => {
       const admin = adminById.get(adminId);
       if (!admin) return null;
+      let actionUrl: string;
+      try {
+        actionUrl = makeTrainingExpiryEmailActionUrl(
+          reminder.userId,
+          reminder.courseId,
+          reminder.kind,
+        );
+      } catch (error) {
+        logger.warn({ err: error }, "Skipping training expiry email because TRAINING_APP_URL is not configured");
+        return null;
+      }
       return {
         notificationId,
         userId: adminId,
@@ -354,11 +365,7 @@ export async function runTrainingExpiryNotifications(
           reminder.courseTitle,
           dateKey(reminder.dueDate),
         ).message,
-        actionUrl: makeTrainingExpiryEmailActionUrl(
-          reminder.userId,
-          reminder.courseId,
-          reminder.kind,
-        ),
+        actionUrl,
         idempotencyKey: `training-expiry-${notificationId}`,
         attempts,
       };

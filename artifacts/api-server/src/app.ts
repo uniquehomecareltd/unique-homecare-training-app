@@ -2,101 +2,102 @@ import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import session from "express-session";
+import path from "node:path";
+import { existsSync } from "node:fs";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { DatabaseSessionStore } from "./lib/database-session-store";
 
-const SESSION_SECRET = process.env.SESSION_SECRET;
-if (!SESSION_SECRET) {
-  throw new Error("SESSION_SECRET must be set");
+function frontendDistDir(): string | null {
+  const candidates = [
+    process.env.FRONTEND_DIST?.trim(),
+    path.resolve(process.cwd(), "artifacts/homecare-training/dist/public"),
+    path.resolve(process.cwd(), "../homecare-training/dist/public"),
+    path.resolve(process.cwd(), "../../artifacts/homecare-training/dist/public"),
+    path.resolve(process.cwd(), "../../../artifacts/homecare-training/dist/public"),
+  ].filter((value): value is string => Boolean(value));
+  return candidates.find((dir) => existsSync(dir)) ?? null;
 }
 
-function getAllowedOrigins(): string[] {
-  const origins: string[] = [];
-  const replitDomains = process.env.REPLIT_DOMAINS;
-  if (replitDomains) {
-    for (const d of replitDomains.split(",")) {
-      const trimmed = d.trim();
-      if (trimmed) origins.push(`https://${trimmed}`);
-    }
-  }
-  const devDomain = process.env.REPLIT_DEV_DOMAIN;
-  if (devDomain) {
-    origins.push(`https://${devDomain}`);
-  }
-  return origins;
-}
-
-const allowedOrigins = getAllowedOrigins();
-const sessionStore = new DatabaseSessionStore();
-void sessionStore.pruneExpired().catch((error: unknown) =>
-  logger.warn({ err: error }, "Could not remove expired login sessions")
-);
-const sessionCleanupTimer = setInterval(() => {
+export function createApp(sessionSecret: string): Express {
+  const sessionStore = new DatabaseSessionStore();
   void sessionStore.pruneExpired().catch((error: unknown) =>
     logger.warn({ err: error }, "Could not remove expired login sessions")
   );
-}, 60 * 60 * 1000);
-sessionCleanupTimer.unref();
+  const sessionCleanupTimer = setInterval(() => {
+    void sessionStore.pruneExpired().catch((error: unknown) =>
+      logger.warn({ err: error }, "Could not remove expired login sessions")
+    );
+  }, 60 * 60 * 1000);
+  sessionCleanupTimer.unref();
 
-const app: Express = express();
+  const app: Express = express();
 
-app.set("trust proxy", 1);
+  app.set("trust proxy", 1);
 
-app.use(
-  pinoHttp({
-    logger,
-    serializers: {
-      req(req) {
-        return {
-          id: req.id,
-          method: req.method,
-          url: req.url?.split("?")[0],
-        };
+  app.use(
+    pinoHttp({
+      logger,
+      serializers: {
+        req(req) {
+          return {
+            id: req.id,
+            method: req.method,
+            url: req.url?.split("?")[0],
+          };
+        },
+        res(res) {
+          return {
+            statusCode: res.statusCode,
+          };
+        },
       },
-      res(res) {
-        return {
-          statusCode: res.statusCode,
-        };
+    }),
+  );
+  app.use(
+    cors({
+      origin: true,
+      credentials: true,
+    }),
+  );
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: true }));
+
+  app.use(
+    session({
+      secret: sessionSecret,
+      store: sessionStore,
+      resave: false,
+      saveUninitialized: false,
+      rolling: true,
+      cookie: {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 8 * 60 * 60 * 1000,
       },
-    },
-  }),
-);
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin) {
-        callback(null, true);
+    }),
+  );
+
+  app.use("/api", router);
+
+  const distDir = frontendDistDir();
+  if (distDir) {
+    app.use(express.static(distDir));
+    app.use((req, res, next) => {
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        next();
         return;
       }
-      if (allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(null, false);
+      if (req.path.startsWith("/api")) {
+        next();
+        return;
       }
-    },
-    credentials: true,
-  }),
-);
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+      res.sendFile(path.join(distDir, "index.html"));
+    });
+  }
 
-app.use(
-  session({
-    secret: SESSION_SECRET,
-    store: sessionStore,
-    resave: false,
-    saveUninitialized: false,
-    rolling: true,
-    cookie: {
-      httpOnly: true,
-      secure: true,
-      sameSite: "lax",
-      maxAge: 8 * 60 * 60 * 1000,
-    },
-  }),
-);
+  return app;
+}
 
-app.use("/api", router);
-
-export default app;
+export default createApp;

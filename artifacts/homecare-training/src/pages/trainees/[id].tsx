@@ -247,6 +247,38 @@ export default function TraineeProfile() {
 
             <div className="flex flex-wrap items-center gap-4">
               <ResetPinDialog key={traineeId} userId={traineeId} name={trainee.name} />
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2 shrink-0"
+                onClick={async () => {
+                  try {
+                    const response = await fetch("/api/auth/invites", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      credentials: "include",
+                      body: JSON.stringify({ userId: traineeId }),
+                    });
+                    const body = await response.json() as { inviteUrl?: string; error?: string; emailStatus?: string };
+                    if (!response.ok || !body.inviteUrl) throw new Error(body.error ?? "Could not create invite");
+                    await navigator.clipboard.writeText(body.inviteUrl).catch(() => undefined);
+                    toast({
+                      title: "Password invite created",
+                      description: body.emailStatus === "sent"
+                        ? "The invite was emailed and copied to the clipboard."
+                        : `Invite link copied: ${body.inviteUrl}`,
+                    });
+                  } catch (err) {
+                    toast({
+                      title: "Could not create invite",
+                      description: err instanceof Error ? err.message : "Please try again.",
+                      variant: "destructive",
+                    });
+                  }
+                }}
+              >
+                Invite to set password
+              </Button>
               <Button variant="outline" size="sm" className="gap-2 shrink-0" onClick={() => setEditOpen(true)}>
                 <Pencil size={14} />
                 Edit Profile

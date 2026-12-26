@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Eye, EyeOff, UserRound } from "lucide-react";
+import { Eye, EyeOff, UserRound, Mail } from "lucide-react";
 import logo from "@assets/Unique_logo_nov_1780934385763.png";
 import type { LoginCredentials } from "@/hooks/use-current-user";
 
@@ -29,6 +29,10 @@ export default function SelectUserPage({ onLogin }: SelectUserPageProps) {
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [mode, setMode] = useState<"pin" | "email">("pin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const initials = (fullName: string) =>
     fullName
@@ -52,11 +56,29 @@ export default function SelectUserPage({ onLogin }: SelectUserPageProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedName = (rememberedName || name).trim();
-    if (!trimmedName || !pin) return;
-
     setSubmitting(true);
     setError("");
+
+    if (mode === "email") {
+      const trimmedEmail = email.trim();
+      if (!trimmedEmail || !password) {
+        setSubmitting(false);
+        return;
+      }
+      const result = await onLogin({ email: trimmedEmail, password });
+      setSubmitting(false);
+      if (result.ok) return;
+      setError(result.error ?? "Email or password not recognised");
+      setPassword("");
+      return;
+    }
+
+    const trimmedName = (rememberedName || name).trim();
+    if (!trimmedName || !pin) {
+      setSubmitting(false);
+      return;
+    }
+
     const result = await onLogin({ name: trimmedName, pin });
     setSubmitting(false);
 
@@ -85,17 +107,72 @@ export default function SelectUserPage({ onLogin }: SelectUserPageProps) {
 
         <div className="text-center mb-6">
           <h1 className="text-2xl font-serif font-bold text-foreground mb-1">
-            {rememberedName ? "Welcome back" : "Sign in to your training"}
+            {mode === "email" ? "Sign in with email" : rememberedName ? "Welcome back" : "Sign in to your training"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {rememberedName
+            {mode === "email"
+              ? "Use the email and password from your manager invite."
+              : rememberedName
               ? "Enter your PIN to continue."
               : "Enter your full name and PIN to access your training."}
           </p>
         </div>
 
+        <div className="grid grid-cols-2 gap-2 mb-4">
+          <Button type="button" variant={mode === "pin" ? "default" : "outline"} onClick={() => { setMode("pin"); setError(""); }}>
+            Name and PIN
+          </Button>
+          <Button type="button" variant={mode === "email" ? "default" : "outline"} onClick={() => { setMode("email"); setError(""); }}>
+            Email and password
+          </Button>
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-4">
-          {rememberedName ? (
+          {mode === "email" ? (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="login-email">Email</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
+                  <Input
+                    id="login-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={e => { setEmail(e.target.value); setError(""); }}
+                    className="pl-9 h-11 text-base"
+                    autoFocus
+                    data-testid="input-login-email"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="login-password">Password</Label>
+                <div className="relative">
+                  <Input
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={e => { setPassword(e.target.value); setError(""); }}
+                    className="pr-10 h-11"
+                    data-testid="input-login-password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(v => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    tabIndex={-1}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : rememberedName ? (
             <div className="flex items-center justify-between gap-3 p-4 rounded-xl border border-border bg-card">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="h-10 w-10 shrink-0 rounded-full bg-primary/10 flex items-center justify-center">
@@ -140,6 +217,7 @@ export default function SelectUserPage({ onLogin }: SelectUserPageProps) {
             </div>
           )}
 
+          {mode === "pin" && (
           <div className="space-y-1.5">
             <Label htmlFor="login-pin">PIN</Label>
             <div className="relative">
@@ -167,8 +245,9 @@ export default function SelectUserPage({ onLogin }: SelectUserPageProps) {
               </button>
             </div>
           </div>
+          )}
 
-          {!rememberedName && (
+          {mode === "pin" && !rememberedName && (
             <div className="flex items-center gap-2 pt-1">
               <Checkbox
                 id="remember-me"
@@ -191,7 +270,7 @@ export default function SelectUserPage({ onLogin }: SelectUserPageProps) {
           <Button
             type="submit"
             className="w-full h-11 text-base"
-            disabled={!(rememberedName || name.trim()) || !pin || submitting}
+            disabled={submitting || (mode === "email" ? !email.trim() || !password : !(rememberedName || name.trim()) || !pin)}
             data-testid="button-sign-in"
           >
             {submitting ? "Signing in…" : "Sign in"}
@@ -199,7 +278,7 @@ export default function SelectUserPage({ onLogin }: SelectUserPageProps) {
         </form>
 
         <p className="text-xs text-muted-foreground text-center mt-6">
-          First time signing in or forgotten your PIN? Contact your manager.
+          First time signing in or forgotten your PIN? Contact your manager. Managers can also send an invite link so you can set a password.
         </p>
       </div>
     </div>

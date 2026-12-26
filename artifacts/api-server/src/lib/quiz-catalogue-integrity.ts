@@ -2192,17 +2192,24 @@ export async function ensureQuizCatalogueIntegrity(): Promise<void> {
     .from(coursesTable)
     .where(isNull(coursesTable.clientId));
 
+  const presentTitles = new Set(globalCourses.map(({ title }) => title));
+  const applicableCorrections = QUIZ_CORRECTIONS.filter((correction) => presentTitles.has(correction.title));
+  const missingTitles = QUIZ_CORRECTIONS
+    .map((correction) => correction.title)
+    .filter((title) => !presentTitles.has(title));
+  if (missingTitles.length > 0) {
+    logger.warn({ missingTitles }, "Skipping quiz catalogue corrections for courses that are not in this database yet");
+  }
+
   validateAuditedQuizCatalogue(
-    QUIZ_CORRECTIONS,
+    applicableCorrections,
     globalCourses.map(({ title }) => title),
   );
 
-  for (const correction of QUIZ_CORRECTIONS) {
+  for (const correction of applicableCorrections) {
     const course = globalCourses.find(({ title }) => title === correction.title);
     if (!course) {
-      throw new Error(
-        `Final assessment for "${correction.title}" does not match any global course title`,
-      );
+      continue;
     }
 
     const [quiz] = await db

@@ -8,7 +8,8 @@ export interface SessionUser {
 
 export type LoginCredentials =
   | { name: string; pin: string }
-  | { userId: number; pin: string };
+  | { userId: number; pin: string }
+  | { email: string; password: string };
 
 export function useCurrentUser() {
   const [sessionUser, setSessionUser] = useState<SessionUser | null | undefined>(undefined);
@@ -36,7 +37,7 @@ export function useCurrentUser() {
         return { ok: true, requiresPinChange: user.requiresPinChange, name: user.name };
       }
       const body = await r.json() as { error?: string };
-      return { ok: false, error: body.error ?? "Name or PIN not recognised" };
+      return { ok: false, error: body.error ?? "Sign-in details not recognised" };
     } catch {
       return { ok: false, error: "Network error — please try again" };
     }

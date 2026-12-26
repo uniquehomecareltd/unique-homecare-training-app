@@ -3,7 +3,7 @@ import { db } from "@workspace/db";
 import { clientsTable, clientDocumentsTable, documentVersionsTable, coursesTable, lessonsTable, clientStaffAssignmentsTable, usersTable, notificationsTable } from "@workspace/db";
 import { eq, asc, desc, inArray, and, isNull, notInArray, max } from "drizzle-orm";
 import { requireAdmin } from "../middleware/auth";
-import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { anthropic, isAnthropicConfigured } from "@workspace/integrations-anthropic-ai";
 import { z } from "zod/v4";
 import {
   UpdateDocumentVersionBody,
@@ -544,6 +544,11 @@ router.post("/:id/generate-training", requireAdmin, async (req, res) => {
     .where(eq(clientDocumentsTable.clientId, clientId))
     .orderBy(asc(clientDocumentsTable.orderIndex));
 
+  if (!isAnthropicConfigured() || !anthropic) {
+    res.status(503).json({ error: "AI course generation is unavailable until an Anthropic API key is configured." });
+    return;
+  }
+
   if (documents.length === 0) {
     res.status(400).json({ error: "Client has no documents. Please add a care plan or risk assessments before generating training." });
     return;
@@ -592,7 +597,7 @@ Response format (valid JSON only, no markdown code blocks):
 
   let generatedText: string;
   try {
-    const message = await anthropic.messages.create({
+    const message = await anthropic!.messages.create({
       model: "claude-sonnet-4-6",
       max_tokens: 8192,
       messages: [{ role: "user", content: prompt }],

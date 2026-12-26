@@ -1,4 +1,4 @@
-import app from "./app";
+import { createApp } from "./app";
 import { seedCurriculum } from "./lib/curriculum/seed-curriculum";
 import { refreshReferenceCorrections } from "./lib/curriculum/refresh-reference-corrections";
 import { logger } from "./lib/logger";
@@ -26,21 +26,22 @@ import { refreshPracticeWorkbooks } from "./lib/refresh-practice-workbooks";
 import { backfillWorkbookRevisions } from "./lib/workbook-revision";
 import { ensureGovernanceSchema, backfillDefaultCourseRenewalMonths } from "./lib/governance-schema";
 import { startTrainingExpiryNotificationSchedule } from "./lib/training-expiry-notifications";
+import { ensureAppSchema } from "./lib/ensure-schema";
+import { loadSessionSecret } from "./lib/session-secret";
+import { restoreUploadedObjects } from "./lib/objectStorage";
 
-const rawPort = process.env["PORT"];
-
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
-}
-
+const rawPort = process.env["PORT"] ?? "8080";
 const port = Number(rawPort);
 
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
+await ensureAppSchema();
+const sessionSecret = await loadSessionSecret();
+const app = createApp(sessionSecret);
+
+await restoreUploadedObjects();
 await ensureGovernanceSchema();
 await backfillWorkbookRevisions();
 
@@ -78,9 +79,9 @@ app.listen(port, async (err) => {
   await seedSafeguardingSpecialistCourses();
   await seedFoodHygieneCourse();
   await refreshPracticeWorkbooks();
-  await ensureQuizCatalogueIntegrity();
-  await backfillDefaultCourseRenewalMonths();
   await seedCurriculum();
   await refreshReferenceCorrections();
+  await ensureQuizCatalogueIntegrity();
+  await backfillDefaultCourseRenewalMonths();
   startTrainingExpiryNotificationSchedule();
 });

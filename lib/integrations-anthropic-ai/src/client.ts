@@ -1,18 +1,26 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-if (!process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL) {
-  throw new Error(
-    "AI_INTEGRATIONS_ANTHROPIC_BASE_URL must be set. Did you forget to provision the Anthropic AI integration?",
+function readApiKey(): string | undefined {
+  return (
+    process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY?.trim() ||
+    process.env.ANTHROPIC_API_KEY?.trim() ||
+    undefined
   );
 }
 
-if (!process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY) {
-  throw new Error(
-    "AI_INTEGRATIONS_ANTHROPIC_API_KEY must be set. Did you forget to provision the Anthropic AI integration?",
-  );
+function readBaseUrl(): string | undefined {
+  return process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL?.trim() || undefined;
 }
 
-export const anthropic = new Anthropic({
-  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-});
+export function isAnthropicConfigured(): boolean {
+  return Boolean(readApiKey());
+}
+
+function createClient(): Anthropic | null {
+  const apiKey = readApiKey();
+  if (!apiKey) return null;
+  const baseURL = readBaseUrl();
+  return new Anthropic(baseURL ? { apiKey, baseURL } : { apiKey });
+}
+
+export const anthropic: Anthropic | null = createClient();
