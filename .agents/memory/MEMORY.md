@@ -1,0 +1,15 @@
+- [Quiz catalogue integrity](quiz-completion-bug.md) — JSON-array questions use positional identity; built-in quiz corrections must never depend on mutable numeric course IDs.
+- [Transitive dependency remediation](transitive-dependency-remediation.md) — pnpm lockfile-only refresh may retain vulnerable transitives despite updating their parent.
+- [Sensitive training scenarios](sensitive-training-scenarios.md) — prefer read-and-consider scenarios without free-text fields when a workbook could elicit health disclosures.
+- [Manager course eligibility](manager-course-eligibility.md) — keep manager training eligibility separate from admin privileges and display job titles.
+- [Drizzle schema reconciliation](drizzle-schema-reconciliation.md) — a nullable unique-column push can prompt to truncate existing rows; never force past that prompt.
+- [External training recognition](external-training-recognition.md) — external completions count in readiness but do not certify an in-app quiz pass.
+- [Workbook seed detection](workbook-seed-detection.md) — never use admin-editable workbook length or presence as a signal to rerun startup seeders.
+- [Workbook concurrency](workbook-concurrency.md) — use exact workbook content as a save precondition; background seeders do not share an edit-version counter.
+- [Workbook revisions](workbook-revisions.md) — completion follows exact workbook text; snapshot legacy completions before startup refreshes run.
+- [Frontend DOM test runtime](frontend-dom-tests.md) — direct tsx tests need browser globals before importing Radix and JSX-compatible React imports.
+- [OpenAPI body naming](openapi-body-naming.md) — named request-body schemas avoid duplicate exports across generated Zod and TypeScript clients.
+- [Training coverage scope](training-coverage-scope.md) — the requested library covers all five Skills for Care topic groups, including digital skills and staff development.
+- [Notification email retries](notification-email-retries.md) — keep delivery attempts tied to reminder identity and reuse a provider idempotency key.
+- [Shared TypeScript package checks](typescript-package-build.md) — rebuild project-reference declarations before treating workspace imports as genuinely missing.
+- [OpenAPI path and query parameters](openapi-path-query-generation.md) — Orval can collide on `OperationParams` when one endpoint has both path and query inputs.
