@@ -35,6 +35,44 @@ try {
       throw error;
     }
   }
+
+  const tables = await client.query(
+    "select to_regclass('public.owner_setup_audit') as audit, to_regclass('public.owner_setup_state') as state",
+  );
+  if (tables.rows[0]?.audit && tables.rows[0]?.state) {
+    const state = await client.query("select completed_at from owner_setup_state where id = 1");
+    const completed = await client.query(
+      `select called_at, viewer_sub, owner_user_id
+       from owner_setup_audit
+       where outcome = 'completed'
+       order by id desc
+       limit 1`,
+    );
+    const michelle = await client.query(
+      `select id, name, role, requires_pin_change, (pin_hash is not null) as has_pin
+       from users
+       where lower(name) = 'michelle thompson' and archived_at is null`,
+    );
+    const audit = await client.query(
+      `select id, called_at, viewer_sub, outcome, owner_user_id
+       from owner_setup_audit
+       order by id`,
+    );
+    console.log("owner-setup-audit " + JSON.stringify({
+      completedAt: state.rows[0]?.completed_at ?? null,
+      completedBy: completed.rows[0]?.viewer_sub ?? null,
+      completedAtEvent: completed.rows[0]?.called_at ?? null,
+      ownerUserId: completed.rows[0]?.owner_user_id ?? null,
+      michelle: michelle.rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        role: row.role,
+        requiresPinChange: row.requires_pin_change,
+        hasPin: row.has_pin,
+      })),
+      audit: audit.rows,
+    }));
+  }
 } finally {
   await client.end();
 }

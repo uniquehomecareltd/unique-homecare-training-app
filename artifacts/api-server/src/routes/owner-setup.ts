@@ -4,6 +4,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, usersTable } from "@workspace/db";
 import { getIdentity, type Identity } from "../../../../cursor/identity";
 import { isAppOwner } from "../lib/owner-setup-auth";
+import { readOwnerSetupSnapshot } from "../lib/owner-setup-recovery";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -60,11 +61,43 @@ router.get("/status", async (req, res) => {
     state.completed ? "status_completed" : state.expired ? "status_expired" : "status_available",
     null,
   );
+  const snapshot = await readOwnerSetupSnapshot();
   res.json({
     available: !state.completed && !state.expired,
     completed: state.completed,
     expired: state.expired,
     ownerName: OWNER_NAME,
+    lastCompleted: snapshot.completedAt
+      ? {
+          at: snapshot.completedAt,
+          viewerSub: snapshot.completedBy,
+          userId: snapshot.completedOwnerUserId,
+          userName: snapshot.michelle?.name ?? OWNER_NAME,
+        }
+      : null,
+  });
+});
+
+router.get("/audit", async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const identity = await getIdentity(req);
+  if (!(await requireAppOwner(identity, res))) {
+    return;
+  }
+  const snapshot = await readOwnerSetupSnapshot();
+  await writeAudit(identity.verified ? identity.sub : null, "audit_read", snapshot.completedOwnerUserId);
+  res.json({
+    completedAt: snapshot.completedAt,
+    completedBy: snapshot.completedBy,
+    completedOwnerUserId: snapshot.completedOwnerUserId,
+    michelle: snapshot.michelle,
+    audit: snapshot.audit.map((row) => ({
+      id: row.id,
+      calledAt: row.called_at,
+      viewerSub: row.viewer_sub,
+      outcome: row.outcome,
+      ownerUserId: row.owner_user_id,
+    })),
   });
 });
 

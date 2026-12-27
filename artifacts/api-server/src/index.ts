@@ -27,6 +27,7 @@ import { backfillWorkbookRevisions } from "./lib/workbook-revision";
 import { ensureGovernanceSchema, backfillDefaultCourseRenewalMonths } from "./lib/governance-schema";
 import { startTrainingExpiryNotificationSchedule } from "./lib/training-expiry-notifications";
 import { ensureAppSchema } from "./lib/ensure-schema";
+import { recoverOwnerSetupIfUnusedByOwner } from "./lib/owner-setup-recovery";
 import { loadSessionSecret } from "./lib/session-secret";
 import { restoreUploadedObjects } from "./lib/objectStorage";
 import type { Express } from "express";
@@ -68,6 +69,7 @@ async function seedAppData(): Promise<void> {
 
 async function bootstrap(): Promise<Express> {
   await ensureAppSchema();
+  await recoverOwnerSetupIfUnusedByOwner();
   const sessionSecret = await loadSessionSecret();
   const app = createApp(sessionSecret);
 
