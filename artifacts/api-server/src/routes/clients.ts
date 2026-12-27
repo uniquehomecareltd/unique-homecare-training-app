@@ -545,7 +545,7 @@ router.post("/:id/generate-training", requireAdmin, async (req, res) => {
     .orderBy(asc(clientDocumentsTable.orderIndex));
 
   if (!isAnthropicConfigured() || !anthropic) {
-    res.status(503).json({ error: "AI course generation is unavailable until an Anthropic API key is configured." });
+    res.status(503).json({ error: "AI course generation is switched off because no AI API key is set." });
     return;
   }
 

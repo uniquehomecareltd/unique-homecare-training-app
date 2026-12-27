@@ -73,8 +73,8 @@ function classifyEmailError(error: unknown): "retryable_failure" | "permanent_fa
 export async function sendEmail(params: EmailParams): Promise<EmailSendResult> {
   const send = getEmailSender();
   if (!send) {
-    logger.warn("RESEND_API_KEY is not set — skipping email notification");
-    return { status: "permanent_failure", error: "RESEND_API_KEY is not set" };
+    logger.info("Email is switched off because no email API key is set");
+    return { status: "skipped" };
   }
 
   const { toEmail, subject, html, text, context, idempotencyKey } = params;

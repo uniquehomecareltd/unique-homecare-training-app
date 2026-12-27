@@ -57,3 +57,4 @@ Thumbs.db
 attached_assets/*.xlsx
 uploads/
 .pglite/
+public/

@@ -21,6 +21,6 @@ The original Drizzle tables are unchanged, so a Replit `pg_dump` can be imported
 
 ## Optional services
 
-- `ANTHROPIC_API_KEY` or `AI_INTEGRATIONS_ANTHROPIC_API_KEY` enables AI client-briefing generation. Without a key the rest of the app still starts.
-- `RESEND_API_KEY` enables email. Without a key, notifications stay in-app and invite links are shown to the manager.
+- AI client-briefing generation stays switched off unless `ANTHROPIC_API_KEY` or `AI_INTEGRATIONS_ANTHROPIC_API_KEY` is set. The rest of the app works without it.
+- Email stays switched off unless `RESEND_API_KEY` is set. Notifications stay in-app and invite links are shown to the manager.
 - Uploaded certificates are written to `UPLOAD_DIR` (default `./uploads`) and mirrored into `uploaded_objects`.

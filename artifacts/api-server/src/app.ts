@@ -11,6 +11,7 @@ import { DatabaseSessionStore } from "./lib/database-session-store";
 function frontendDistDir(): string | null {
   const candidates = [
     process.env.FRONTEND_DIST?.trim(),
+    path.resolve(process.cwd(), "public"),
     path.resolve(process.cwd(), "artifacts/homecare-training/dist/public"),
     path.resolve(process.cwd(), "../homecare-training/dist/public"),
     path.resolve(process.cwd(), "../../artifacts/homecare-training/dist/public"),

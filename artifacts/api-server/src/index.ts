@@ -29,29 +29,9 @@ import { startTrainingExpiryNotificationSchedule } from "./lib/training-expiry-n
 import { ensureAppSchema } from "./lib/ensure-schema";
 import { loadSessionSecret } from "./lib/session-secret";
 import { restoreUploadedObjects } from "./lib/objectStorage";
+import type { Express } from "express";
 
-const rawPort = process.env["PORT"] ?? "8080";
-const port = Number(rawPort);
-
-if (Number.isNaN(port) || port <= 0) {
-  throw new Error(`Invalid PORT value: "${rawPort}"`);
-}
-
-await ensureAppSchema();
-const sessionSecret = await loadSessionSecret();
-const app = createApp(sessionSecret);
-
-await restoreUploadedObjects();
-await ensureGovernanceSchema();
-await backfillWorkbookRevisions();
-
-app.listen(port, async (err) => {
-  if (err) {
-    logger.error({ err }, "Error listening on port");
-    process.exit(1);
-  }
-
-  logger.info({ port }, "Server listening");
+async function seedAppData(): Promise<void> {
   await seedRealStaff();
   await seedCourses();
   await seedNeurodiversityAtWorkCourse();
@@ -84,4 +64,36 @@ app.listen(port, async (err) => {
   await ensureQuizCatalogueIntegrity();
   await backfillDefaultCourseRenewalMonths();
   startTrainingExpiryNotificationSchedule();
+}
+
+async function bootstrap(): Promise<Express> {
+  await ensureAppSchema();
+  const sessionSecret = await loadSessionSecret();
+  const app = createApp(sessionSecret);
+
+  await restoreUploadedObjects();
+  await ensureGovernanceSchema();
+  await backfillWorkbookRevisions();
+  await seedAppData();
+  return app;
+}
+
+const app = await bootstrap();
+
+const rawPort = process.env["PORT"] ?? "8080";
+const port = Number(rawPort);
+
+if (Number.isNaN(port) || port <= 0) {
+  throw new Error(`Invalid PORT value: "${rawPort}"`);
+}
+
+app.listen(port, (err) => {
+  if (err) {
+    logger.error({ err }, "Error listening on port");
+    process.exit(1);
+  }
+
+  logger.info({ port }, "Server listening");
 });
+
+export default app;

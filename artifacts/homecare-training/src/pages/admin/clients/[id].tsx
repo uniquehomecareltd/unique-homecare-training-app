@@ -209,6 +209,14 @@ export default function AdminClientDetail({ params }: Props) {
   const updateDoc = useUpdateClientDocument();
   const deleteDoc = useDeleteClientDocument();
   const generateTraining = useGenerateClientTraining();
+  const [aiEnabled, setAiEnabled] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/features", { credentials: "include" })
+      .then((res) => res.ok ? res.json() as Promise<{ ai?: boolean }> : { ai: false })
+      .then((data) => setAiEnabled(data.ai === true))
+      .catch(() => setAiEnabled(false));
+  }, []);
   const { data: allUsers } = useListUsers();
   const { data: currentAssignments } = useGetClientAssignments(clientId);
   const setAssignments = useSetClientAssignments();
@@ -676,6 +684,7 @@ export default function AdminClientDetail({ params }: Props) {
           <h1 className="text-3xl font-serif text-foreground mb-2">{client.name}</h1>
           {client.dateOfBirth && <p className="text-muted-foreground">DOB: {client.dateOfBirth}</p>}
         </div>
+        {aiEnabled && (
         <Button
           onClick={handleGenerateTraining}
           disabled={generateTraining.isPending}
@@ -688,9 +697,10 @@ export default function AdminClientDetail({ params }: Props) {
             <><Wand2 size={16} className="mr-2" /> Generate Training Draft</>
           )}
         </Button>
+        )}
       </div>
 
-      {generateTraining.isPending && (
+      {aiEnabled && generateTraining.isPending && (
         <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 flex items-center gap-3">
           <Loader2 size={20} className="animate-spin text-primary" />
           <div>
@@ -1228,6 +1238,7 @@ export default function AdminClientDetail({ params }: Props) {
         </CardContent>
       </Card>
 
+      {aiEnabled && (
       <Card className="border-none shadow-sm bg-primary/5 border-primary/20">
         <CardContent className="p-6 flex items-center justify-between gap-4">
           <div>
@@ -1249,6 +1260,7 @@ export default function AdminClientDetail({ params }: Props) {
           </Button>
         </CardContent>
       </Card>
+      )}
 
       <Sheet
         open={historyDocId !== null}
