@@ -7,7 +7,7 @@ import router from "./routes";
 import { logger } from "./lib/logger";
 import { DatabaseSessionStore } from "./lib/database-session-store";
 import importReplitRouter from "./routes/import-replit";
-import { importTokenMatches } from "./lib/replit-import";
+import { authorizeImportRequest, writeImportAudit } from "./lib/import-guard";
 
 function frontendDistDir(): string | null {
   const candidates = [
@@ -57,11 +57,19 @@ export function createApp(sessionSecret: string): Express {
     }),
   );
   app.use("/api/admin/import-replit", (req, res, next) => {
-    if (!importTokenMatches(req.header("x-import-token") ?? undefined)) {
-      res.status(401).json({ error: "Unauthorized" });
-      return;
-    }
-    next();
+    void authorizeImportRequest(req).then(async (auth) => {
+      if (!auth.ok) {
+        await writeImportAudit({
+          req,
+          dryRun: null,
+          statusCode: auth.status,
+          outcome: auth.error,
+        });
+        res.status(auth.status).json({ error: auth.error });
+        return;
+      }
+      next();
+    }).catch(next);
   });
   app.use("/api/admin/import-replit", express.json({ limit: "32mb" }), importReplitRouter);
   app.use(express.json());
