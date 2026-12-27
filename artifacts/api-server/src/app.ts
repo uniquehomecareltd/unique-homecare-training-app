@@ -7,6 +7,8 @@ import { existsSync } from "node:fs";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { DatabaseSessionStore } from "./lib/database-session-store";
+import importReplitRouter from "./routes/import-replit";
+import { importTokenMatches } from "./lib/replit-import";
 
 function frontendDistDir(): string | null {
   const candidates = [
@@ -61,6 +63,14 @@ export function createApp(sessionSecret: string): Express {
       credentials: true,
     }),
   );
+  app.use("/api/admin/import-replit", (req, res, next) => {
+    if (!importTokenMatches(req.header("x-import-token") ?? undefined)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    next();
+  });
+  app.use("/api/admin/import-replit", express.json({ limit: "32mb" }), importReplitRouter);
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
 
