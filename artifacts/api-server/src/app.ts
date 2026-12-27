@@ -144,6 +144,9 @@ export function createApp(sessionSecret: string): Express {
         next();
         return;
       }
+      if (req.path.replace(/\/$/, "") === "/owner-setup") {
+        res.setHeader("Cache-Control", "no-store");
+      }
       res.sendFile(path.join(distDir, "index.html"));
     });
   }

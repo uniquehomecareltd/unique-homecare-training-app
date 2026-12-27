@@ -27,6 +27,11 @@ function person(overrides: Partial<PersonIdentity> & Pick<PersonIdentity, "userI
 test("only the app owner's Grok user id can use owner setup", () => {
   assert.equal(isAppOwner(person({ userId: APP_OWNER_USER_ID, teamRole: "member" })), true);
   assert.equal(isAppOwner(person({ userId: APP_OWNER_USER_ID, teamRole: "admin" })), true);
+  assert.equal(isAppOwner(person({
+    userId: 99,
+    email: "michelle.thompson@unique-homecare.co.uk",
+    emailVerified: true,
+  })), true);
 });
 
 test("other signed-in team members are refused, including team admins", () => {

@@ -13,18 +13,21 @@ export default function OwnerSetupPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetch("/api/owner-setup/status", { credentials: "include" })
+    fetch("/api/owner-setup/status", { credentials: "include", cache: "no-store" })
       .then(async (res) => {
-        const body = await res.json().catch(() => ({} as { error?: string; available?: boolean; completed?: boolean; expired?: boolean }));
-        if (res.status === 403) throw new Error(body.error ?? "Only the app owner can use owner setup.");
-        if (!res.ok) throw new Error(body.error ?? "Could not check owner setup.");
+        const body = await res.json().catch(() => null as { error?: string; available?: boolean; expired?: boolean } | null);
+        if (res.status === 403) throw new Error(body?.error ?? "Only the app owner can use owner setup.");
+        if (!res.ok) throw new Error(body?.error ?? "Could not check owner setup.");
+        if (!body || typeof body.available !== "boolean") {
+          throw new Error("Could not check owner setup.");
+        }
         if (body.available) {
           setStatus("ready");
-          setMessage("Set a 6-digit manager PIN for Michelle Thompson. This can be done only once.");
+          setMessage("Set or reset a 6-digit manager PIN for Michelle Thompson.");
           return;
         }
         setStatus("closed");
-        setMessage(body.expired ? "Owner setup has expired." : "Owner setup has already been used.");
+        setMessage(body.expired ? "Owner setup has expired." : "Could not check owner setup.");
       })
       .catch((err: unknown) => {
         setStatus("closed");
@@ -50,6 +53,7 @@ export default function OwnerSetupPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
+        cache: "no-store",
         body: JSON.stringify({ pin }),
       });
       const body = await res.json().catch(() => ({} as { error?: string }));

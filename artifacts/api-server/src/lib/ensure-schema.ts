@@ -24,7 +24,7 @@ async function readMigration(file: string): Promise<string> {
 }
 
 export async function ensureAppSchema(): Promise<void> {
-  const files = ["001_original_schema.sql", "002_runtime_tables.sql", "003_import_guard.sql", "004_owner_setup.sql", "005_owner_setup_reopen_once.sql"];
+  const files = ["001_original_schema.sql", "002_runtime_tables.sql", "003_import_guard.sql", "004_owner_setup.sql", "005_owner_setup_reopen_once.sql", "006_owner_setup_name.sql"];
   for (const file of files) {
     await pool.query(await readMigration(file));
   }

@@ -1,24 +1,18 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, isNull, sql } from "drizzle-orm";
 import { db, pool, usersTable } from "@workspace/db";
 import { getIdentity, type Identity } from "../../../../cursor/identity";
 import { isAppOwner } from "../lib/owner-setup-auth";
-import { readOwnerSetupSnapshot } from "../lib/owner-setup-recovery";
 import { logger } from "../lib/logger";
 
 const router = Router();
 const OWNER_NAME = "Michelle Thompson";
+const OWNER_EMAILS = ["michelle29.mt@googlemail.com", "michelle.thompson@unique-homecare.co.uk"];
 const EXPIRES_AT = new Date("2027-01-03T23:59:59Z");
 
-async function setupState(): Promise<{ completed: boolean; expired: boolean }> {
-  const result = await pool.query<{ completed_at: Date | null }>(
-    "select completed_at from owner_setup_state where id = 1",
-  );
-  return {
-    completed: Boolean(result.rows[0]?.completed_at),
-    expired: Date.now() > EXPIRES_AT.getTime(),
-  };
+function expired(): boolean {
+  return Date.now() > EXPIRES_AT.getTime();
 }
 
 async function writeAudit(viewerSub: string | null, outcome: string, ownerUserId: number | null): Promise<void> {
@@ -30,6 +24,10 @@ async function writeAudit(viewerSub: string | null, outcome: string, ownerUserId
 
 function viewerSub(identity: Identity): string | null {
   return identity.verified ? identity.sub : null;
+}
+
+function noStore(res: { setHeader: (name: string, value: string) => void }): void {
+  res.setHeader("Cache-Control", "no-store");
 }
 
 async function requireAppOwner(
@@ -49,60 +47,59 @@ async function requireAppOwner(
   return true;
 }
 
+async function findOwnerRecord() {
+  const byName = await db
+    .select()
+    .from(usersTable)
+    .where(and(sql`lower(${usersTable.name}) = ${OWNER_NAME.toLowerCase()}`, isNull(usersTable.archivedAt)));
+  if (byName.length === 1) {
+    return byName[0];
+  }
+  const byEmail = await pool.query<{ id: number }>(
+    `select id from users
+     where archived_at is null
+       and lower(email) = any($1::text[])`,
+    [OWNER_EMAILS],
+  );
+  if (byEmail.rows.length !== 1) {
+    return null;
+  }
+  const [owner] = await db
+    .select()
+    .from(usersTable)
+    .where(and(sql`${usersTable.id} = ${byEmail.rows[0].id}`, isNull(usersTable.archivedAt)));
+  return owner ?? null;
+}
+
+async function invalidateUserSessions(userId: number): Promise<void> {
+  await pool.query(
+    "delete from sessions where (sess->>'userId')::int = $1",
+    [userId],
+  );
+}
+
 router.get("/status", async (req, res) => {
-  res.setHeader("Cache-Control", "private, no-store");
+  noStore(res);
   const identity = await getIdentity(req);
   if (!(await requireAppOwner(identity, res))) {
     return;
   }
-  const state = await setupState();
+  const isExpired = expired();
   await writeAudit(
     identity.verified ? identity.sub : null,
-    state.completed ? "status_completed" : state.expired ? "status_expired" : "status_available",
+    isExpired ? "status_expired" : "status_available",
     null,
   );
-  const snapshot = await readOwnerSetupSnapshot();
   res.json({
-    available: !state.completed && !state.expired,
-    completed: state.completed,
-    expired: state.expired,
+    available: !isExpired,
+    completed: false,
+    expired: isExpired,
     ownerName: OWNER_NAME,
-    lastCompleted: snapshot.completedAt
-      ? {
-          at: snapshot.completedAt,
-          viewerSub: snapshot.completedBy,
-          userId: snapshot.completedOwnerUserId,
-          userName: snapshot.michelle?.name ?? OWNER_NAME,
-        }
-      : null,
-  });
-});
-
-router.get("/audit", async (req, res) => {
-  res.setHeader("Cache-Control", "private, no-store");
-  const identity = await getIdentity(req);
-  if (!(await requireAppOwner(identity, res))) {
-    return;
-  }
-  const snapshot = await readOwnerSetupSnapshot();
-  await writeAudit(identity.verified ? identity.sub : null, "audit_read", snapshot.completedOwnerUserId);
-  res.json({
-    completedAt: snapshot.completedAt,
-    completedBy: snapshot.completedBy,
-    completedOwnerUserId: snapshot.completedOwnerUserId,
-    michelle: snapshot.michelle,
-    audit: snapshot.audit.map((row) => ({
-      id: row.id,
-      calledAt: row.called_at,
-      viewerSub: row.viewer_sub,
-      outcome: row.outcome,
-      ownerUserId: row.owner_user_id,
-    })),
   });
 });
 
 router.post("/", async (req, res) => {
-  res.setHeader("Cache-Control", "private, no-store");
+  noStore(res);
   const identity = await getIdentity(req);
   if (!(await requireAppOwner(identity, res))) {
     return;
@@ -123,61 +120,37 @@ router.post("/", async (req, res) => {
     return;
   }
 
-  const state = await setupState();
-  if (state.expired || state.completed) {
-    await writeAudit(identity.sub, state.expired ? "expired" : "already_completed", null);
-    res.status(410).json({ error: state.expired ? "Owner setup has expired." : "Owner setup has already been used." });
+  if (expired()) {
+    await writeAudit(identity.sub, "expired", null);
+    res.status(410).json({ error: "Owner setup has expired." });
     return;
   }
 
-  const owners = await db
-    .select()
-    .from(usersTable)
-    .where(and(sql`lower(${usersTable.name}) = ${OWNER_NAME.toLowerCase()}`, isNull(usersTable.archivedAt)));
-  if (owners.length !== 1) {
+  const owner = await findOwnerRecord();
+  if (!owner) {
     await writeAudit(identity.sub, "owner_not_found", null);
     res.status(409).json({ error: "Michelle Thompson's manager account could not be identified uniquely." });
     return;
   }
 
-  const owner = owners[0];
   const pinHash = await bcrypt.hash(pin, 10);
-  const client = await pool.connect();
   try {
-    await client.query("begin");
-    const locked = await client.query<{ completed_at: Date | null }>(
-      "select completed_at from owner_setup_state where id = 1 for update",
-    );
-    if (locked.rows[0]?.completed_at || Date.now() > EXPIRES_AT.getTime()) {
-      await client.query("rollback");
-      await writeAudit(identity.sub, "already_completed", owner.id);
-      res.status(410).json({ error: "Owner setup has already been used." });
-      return;
-    }
-    await client.query(
+    await pool.query(
       `update users
-       set pin_hash = $1, role = 'admin', requires_pin_change = false, login_failed_attempts = 0, login_locked_until = null
-       where id = $2`,
-      [pinHash, owner.id],
+       set name = $1, pin_hash = $2, role = 'admin', requires_pin_change = false,
+           login_failed_attempts = 0, login_locked_until = null
+       where id = $3`,
+      [OWNER_NAME, pinHash, owner.id],
     );
-    await client.query(
-      "update owner_setup_state set completed_at = now() where id = 1",
-    );
-    await client.query(
-      "insert into owner_setup_audit (viewer_sub, outcome, owner_user_id) values ($1, $2, $3)",
-      [identity.sub, "completed", owner.id],
-    );
-    await client.query("commit");
+    await invalidateUserSessions(owner.id);
+    await writeAudit(identity.sub, "pin_saved", owner.id);
   } catch (error) {
-    await client.query("rollback");
     logger.error({ err: error }, "Owner setup failed");
     res.status(500).json({ error: "Could not save the manager PIN." });
     return;
-  } finally {
-    client.release();
   }
 
-  logger.info({ ownerUserId: owner.id, viewerSub: identity.sub }, "Owner setup completed");
+  logger.info({ ownerUserId: owner.id, viewerSub: identity.sub }, "Owner PIN saved");
   res.json({ ok: true, ownerName: OWNER_NAME });
 });
 
