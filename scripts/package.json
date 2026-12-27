@@ -1,0 +1,22 @@
+{
+  "name": "@workspace/scripts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "hello": "tsx ./src/hello.ts",
+    "seed-care-cert": "tsx ./src/seed-care-cert.ts",
+    "update-lessons": "tsx ./src/update-remaining-lessons.ts",
+    "cleanup-document-versions": "tsx ./src/cleanup-document-versions.ts",
+    "check-announcement-senders": "tsx ./src/check-announcement-senders.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pg": "^8.20.0",
+    "tsx": "catalog:"
+  },
+  "dependencies": {
+    "pg": "^8.20.0"
+  }
+}

@@ -1,0 +1,33 @@
+uploads = []
+
+[[generated]]
+id = "RxiKqi5rSkM5DzeLuVUCV"
+uri = "file://artifacts/homecare-training/public/images/course-safety.png"
+type = "image"
+title = "Safety training course thumbnail"
+
+[[generated]]
+id = "hWTQmJOZ22X_9pWE28ym-"
+uri = "file://artifacts/homecare-training/public/images/course-meds.png"
+type = "image"
+title = "Medication management thumbnail"
+
+[[generated]]
+id = "3xbFCUpEB19aESO6Jl5do"
+uri = "file://artifacts/homecare-training/public/images/course-patient.png"
+type = "image"
+title = "Patient care course thumbnail"
+
+[[outputs]]
+id = "Pb623ahPpNiVvK-PQvlht"
+uri = "file://generated-artifacts/training-review.html"
+type = "html"
+title = "Review of all 78 training courses"
+description = "Verified corrections, current publication status and remaining review checks for every course. Not a compliance certificate."
+logical_id = "8f3a8b0d-ff3b-4e47-8176-1406540a83c5"
+content_hash = "sha256:cdd9c1117efd85025e06715f119f8acd6be17557e239ac8f2bd88ddd1786dd16"
+size = 18662
+mtime_ms = 1795379119811
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:22367240-0da3-4099-9b2c-18155c823105/8f3a8b0d-ff3b-4e47-8176-1406540a83c5/80d7d3b3-3f43-4545-85fb-42a3eb10d041"
+storage_version_token = "1795379159100892"
+content_type = "text/html"

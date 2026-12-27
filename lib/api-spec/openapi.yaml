@@ -1,0 +1,2963 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Unique Homecare Training Platform API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: courses
+    description: Training courses
+  - name: lessons
+    description: Lessons within courses
+  - name: quizzes
+    description: Quizzes and assessments
+  - name: progress
+    description: User progress and enrollments
+  - name: users
+    description: User management
+  - name: dashboard
+    description: Dashboard summaries
+  - name: clients
+    description: Service user (client) profiles and documents
+  - name: notifications
+    description: In-app notifications for staff
+  - name: settings
+    description: Organization-wide administrative settings
+  - name: Auth
+    description: Browser and mobile authentication endpoints.
+
+paths:
+  /training-topics:
+    get:
+      operationId: listTrainingTopics
+      tags: [courses]
+      summary: All 47 topics with role-visible course coverage and delivery requirements
+      responses:
+        "200":
+          description: Training topics
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TrainingTopic"
+  /training-topics/{topicId}/courses/{courseId}:
+    put:
+      operationId: saveTopicMapping
+      tags: [courses]
+      summary: Admin map a global course and optionally attest review of its exact content
+      parameters:
+        - { name: topicId, in: path, required: true, schema: { type: string } }
+        - { name: courseId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TopicMappingInput"
+      responses:
+        "204":
+          description: Mapping saved
+        "409":
+          description: Content changed; reload before reviewing
+    delete:
+      operationId: removeTopicMapping
+      tags: [courses]
+      summary: Admin remove a topic mapping without deleting training or progress
+      parameters:
+        - { name: topicId, in: path, required: true, schema: { type: string } }
+        - { name: courseId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204":
+          description: Mapping removed
+  /progress/competency:
+    post:
+      operationId: recordCompetency
+      tags: [progress]
+      summary: Admin record or revoke practical competency evidence separately from knowledge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompetencyInput"
+      responses:
+        "204":
+          description: Evidence recorded or revoked; knowledge progress unchanged
+  /progress/competency/bulk:
+    post:
+      operationId: recordBulkCompetency
+      tags: [progress]
+      summary: Record assessed practical competence for selected staff (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkCompetencyInput"
+      responses:
+        "200":
+          description: Competence records saved; existing valid evidence preserved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkCompetencyResult"
+        "400":
+          description: Invalid course, staff selection, date or evidence
+        "401":
+          description: Authentication required
+        "403":
+          description: Admin access required
+        "409":
+          description: Staff or course eligibility changed; no records were saved
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /courses:
+    get:
+      operationId: listCourses
+      tags: [courses]
+      summary: List all courses
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of courses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Course"
+    post:
+      operationId: createCourse
+      tags: [courses]
+      summary: Create a new course
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+
+  /courses/{id}:
+    get:
+      operationId: getCourse
+      tags: [courses]
+      summary: Get a course by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Course details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateCourse
+      tags: [courses]
+      summary: Update a course
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+    delete:
+      operationId: deleteCourse
+      tags: [courses]
+      summary: Delete a course
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /courses/{courseId}/lessons:
+    get:
+      operationId: listLessons
+      tags: [lessons]
+      summary: List lessons for a course
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of lessons
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lesson"
+    post:
+      operationId: createLesson
+      tags: [lessons]
+      summary: Create a lesson
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LessonInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+
+  /lessons/{id}/workbook-complete:
+    post:
+      operationId: completeLessonWorkbook
+      tags: [lessons]
+      summary: Record server-side workbook completion for a lesson
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LessonWorkbookCompleteInput"
+      responses:
+        "204":
+          description: Workbook completion recorded
+
+  /lessons/{id}/submit:
+    post:
+      operationId: submitLessonQuiz
+      tags: [lessons]
+      summary: Submit lesson knowledge check answers
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LessonQuizSubmission"
+      responses:
+        "200":
+          description: Lesson quiz result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonQuizResult"
+
+  /lessons/{id}:
+    get:
+      operationId: getLesson
+      tags: [lessons]
+      summary: Get a lesson by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lesson details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+    patch:
+      operationId: updateLesson
+      tags: [lessons]
+      summary: Update a lesson; workbook edits require the original workbook value
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LessonUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "409":
+          description: The workbook has changed since it was opened; reload before saving
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+    delete:
+      operationId: deleteLesson
+      tags: [lessons]
+      summary: Delete a lesson
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /courses/{courseId}/quiz:
+    get:
+      operationId: getCourseQuiz
+      tags: [quizzes]
+      summary: Get the quiz for a course
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Quiz with questions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quiz"
+    post:
+      operationId: createQuiz
+      tags: [quizzes]
+      summary: Create or replace a quiz for a course
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuizInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quiz"
+
+  /courses/{courseId}/quiz/submit:
+    post:
+      operationId: submitQuiz
+      tags: [quizzes]
+      summary: Submit quiz answers
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuizSubmission"
+      responses:
+        "200":
+          description: Quiz result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizResult"
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List active users and optionally archived users
+      parameters:
+        - name: includeArchived
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of users (PII fields excluded; use GET /users/{id} for full record)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserSummary"
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Create a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get a user by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+    patch:
+      operationId: updateUser
+      tags: [users]
+      summary: Update a user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{id}/archive:
+    post:
+      operationId: archiveUser
+      tags: [users]
+      summary: Archive a user without deleting their training history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: User archived, login disabled, and training history retained
+        "400":
+          description: Invalid user or attempted self-archive
+        "401":
+          description: Sign-in required
+        "403":
+          description: Admin access required
+        "404":
+          description: User not found
+        "409":
+          description: The last active administrator cannot be archived
+
+  /users/{id}/restore:
+    post:
+      operationId: restoreUser
+      tags: [users]
+      summary: Restore an archived user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: User restored and login enabled
+        "400":
+          description: Invalid user
+        "401":
+          description: Sign-in required
+        "403":
+          description: Admin access required
+        "404":
+          description: User not found
+  /users/{id}/login-lock:
+    get:
+      operationId: getUserLoginLock
+      tags: [users]
+      summary: Admin-only account login lock status (no credential data)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      responses:
+        "200":
+          description: Current account lock only; independent IP rate limits are not included
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountLoginLock"
+        "400":
+          description: Invalid user ID
+        "401":
+          description: Sign-in required
+        "403":
+          description: Admin access required
+        "404":
+          description: User not found
+
+  /users/{id}/unlock:
+    post:
+      operationId: unlockUserAccount
+      tags: [users]
+      summary: Admin unlock without changing the PIN or independent IP rate limits
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      responses:
+        "200":
+          description: Account lock and failed-attempt count cleared; PIN and training unchanged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountLoginLock"
+        "400":
+          description: Invalid user ID
+        "401":
+          description: Sign-in required
+        "403":
+          description: Admin access required
+        "404":
+          description: User not found
+
+  /users/{id}/reset-pin:
+    post:
+      operationId: resetUserPin
+      tags: [users]
+      summary: Admin reset of a staff PIN and login lock
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemporaryPinInput"
+      responses:
+        "204":
+          description: Temporary PIN set, login lock cleared, and PIN change required on next login
+        "400":
+          description: Invalid user ID or temporary PIN
+        "401":
+          description: Sign-in required
+        "403":
+          description: Admin access required
+        "404":
+          description: User not found
+
+  /users/me/email-notifications:
+    patch:
+      operationId: updateEmailNotificationPreference
+      tags: [users]
+      summary: Update the signed-in user's email notification preference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailNotificationPreferenceUpdate"
+      responses:
+        "200":
+          description: Updated preference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailNotificationPreference"
+
+  /users/{userId}/progress:
+    get:
+      operationId: getUserProgress
+      tags: [progress]
+      summary: Get all progress records for a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Progress records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Progress"
+
+  /progress/all:
+    get:
+      operationId: listAllProgress
+      tags: [progress]
+      summary: Get all progress records across all users and courses
+      responses:
+        "200":
+          description: All progress records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Progress"
+
+  /progress:
+    post:
+      operationId: upsertProgress
+      tags: [progress]
+      summary: Create or update progress for a user on a course
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgressInput"
+      responses:
+        "200":
+          description: Upserted progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Progress"
+
+  /progress/{id}:
+    delete:
+      operationId: deleteProgress
+      tags: [progress]
+      summary: Remove a training assignment (unassign a course from a user)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+
+  /progress/{id}/complete:
+    post:
+      operationId: markCourseComplete
+      tags: [progress]
+      summary: Mark a course as complete for a user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkCourseCompleteInput"
+      responses:
+        "200":
+          description: Updated progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Progress"
+
+  /progress/bulk-completion:
+    post:
+      operationId: recordBulkCompletion
+      tags: [progress]
+      summary: Record self-declared prior course completions (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkCompletionInput"
+      responses:
+        "200":
+          description: Completions recorded; existing completions preserved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkCompletionResult"
+        "400":
+          description: Invalid dates, selection, or ineligible course
+        "401":
+          description: Authentication required
+        "403":
+          description: Admin access required
+        "500":
+          description: The transaction failed and rolled back without saving any changes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+  /users/{userId}/bulk-completions:
+    get:
+      operationId: listBulkCompletionDeclarations
+      tags: [progress]
+      summary: Review attributable prior-completion declarations (admin only)
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Declarations and current correction eligibility
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/BulkCompletionDeclaration" }
+        "401": { description: Authentication required }
+        "403": { description: Admin access required }
+  /users/{userId}/bulk-completions/export:
+    get:
+      operationId: exportAllBulkCompletionDeclarations
+      tags: [progress]
+      summary: Download all prior-completion declarations for a staff member (admin only)
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - name: startDate
+          in: query
+          required: false
+          description: Include declarations completed on or after this ISO calendar date
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+        - name: endDate
+          in: query
+          required: false
+          description: Include declarations completed on or before this ISO calendar date
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+      responses:
+        "200":
+          description: CSV audit export with declarations and course details for the selected staff member within the optional inclusive completion-date range
+          content:
+            text/csv:
+              schema: { type: string }
+        "400": { description: Invalid or reversed completion-date range }
+        "401": { description: Authentication required }
+        "403": { description: Admin access required }
+  /bulk-completions/export:
+    get:
+      operationId: exportSelectedBulkCompletionDeclarations
+      tags: [progress]
+      summary: Download prior-completion declarations for selected staff (admin only)
+      parameters:
+        - name: userIds
+          in: query
+          required: true
+          description: Staff member IDs included in this audit export
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 500
+            uniqueItems: true
+            items: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: CSV audit export containing declarations only for the selected staff
+          content:
+            text/csv:
+              schema: { type: string }
+        "400": { description: Invalid or unavailable staff selection }
+        "401": { description: Authentication required }
+        "403": { description: Admin access required }
+  /users/{userId}/bulk-completions/{declarationId}/export:
+    get:
+      operationId: exportBulkCompletionDeclaration
+      tags: [progress]
+      summary: Download a prior-completion declaration for audit (admin only)
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: declarationId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: CSV audit export with declaration and course details
+          content:
+            text/csv:
+              schema: { type: string }
+        "401": { description: Authentication required }
+        "403": { description: Admin access required }
+        "404": { description: Declaration not found for this staff member }
+  /users/{userId}/bulk-completions/{declarationId}/reverse:
+    post:
+      operationId: reverseBulkCompletionDeclaration
+      tags: [progress]
+      summary: Restore unchanged records from one declaration (admin only)
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: declarationId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BulkCompletionReversalInput" }
+      responses:
+        "200":
+          description: Correction recorded without deleting progress
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BulkCompletionReversalResult" }
+        "400": { description: Invalid reason or confirmation }
+        "401": { description: Authentication required }
+        "403": { description: Admin access required }
+        "404": { description: Declaration not found for this staff member }
+        "409": { description: Eligibility changed; review the declaration again }
+  /progress/external-completion:
+    post:
+      operationId: recordExternalCompletion
+      tags: [progress]
+      summary: Record training completed elsewhere (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExternalCompletionInput"
+      responses:
+        "200":
+          description: Updated or created progress record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Progress"
+        "403":
+          description: Admin access required
+        "409":
+          description: An in-app completion already exists
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get overall dashboard summary stats
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Get recent training activity
+      responses:
+        "200":
+          description: Recent activity feed
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  /dashboard/course-completion:
+    get:
+      operationId: getCourseCompletion
+      tags: [dashboard]
+      summary: Get course completion rates
+      responses:
+        "200":
+          description: Completion rates per course
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CourseCompletionStat"
+
+  /settings/document-version-retention:
+    get:
+      operationId: getDocumentVersionRetention
+      tags: [settings]
+      summary: Get the maximum number of saved versions per client document
+      responses:
+        "200":
+          description: Current document version retention setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentVersionRetention"
+    patch:
+      operationId: updateDocumentVersionRetention
+      tags: [settings]
+      summary: Update the maximum number of saved versions per client document
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVersionRetentionUpdate"
+      responses:
+        "200":
+          description: Updated document version retention setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentVersionRetention"
+
+  /settings/expiry-reminder-window:
+    get:
+      operationId: getExpiryReminderWindow
+      tags: [settings]
+      summary: Get the number of days before expiry reminders begin
+      responses:
+        "200":
+          description: Current expiry reminder lead time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryReminderWindow"
+    patch:
+      operationId: updateExpiryReminderWindow
+      tags: [settings]
+      summary: Update the number of days before expiry reminders begin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpiryReminderWindowUpdate"
+      responses:
+        "200":
+          description: Updated expiry reminder lead time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryReminderWindow"
+
+  /clients:
+    get:
+      operationId: listClients
+      tags: [clients]
+      summary: List all clients
+      responses:
+        "200":
+          description: List of clients
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Client"
+    post:
+      operationId: createClient
+      tags: [clients]
+      summary: Create a new client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+
+  /clients/{id}:
+    get:
+      operationId: getClient
+      tags: [clients]
+      summary: Get a client by ID with their documents
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Client with documents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientDetail"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateClient
+      tags: [clients]
+      summary: Update a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+    delete:
+      operationId: deleteClient
+      tags: [clients]
+      summary: Delete a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /clients/{id}/documents:
+    post:
+      operationId: createClientDocument
+      tags: [clients]
+      summary: Add a document to a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientDocumentInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientDocument"
+
+  /clients/{id}/documents/{docId}:
+    patch:
+      operationId: updateClientDocument
+      tags: [clients]
+      summary: Update a client document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientDocumentUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientDocument"
+    delete:
+      operationId: deleteClientDocument
+      tags: [clients]
+      summary: Delete a client document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /clients/{id}/documents/{docId}/versions:
+    get:
+      operationId: listDocumentVersions
+      tags: [clients]
+      summary: List version history for a document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of versions (newest first, content omitted)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DocumentVersionSummary"
+        "404":
+          description: Not found
+
+  /clients/{id}/documents/{docId}/versions/{versionId}:
+    get:
+      operationId: getDocumentVersion
+      tags: [clients]
+      summary: Get a single document version including its full content
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: versionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Document version with content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentVersion"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateDocumentVersion
+      tags: [clients]
+      summary: Update a document version note without changing its saved content or timestamp
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: versionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVersionNoteUpdate"
+      responses:
+        "200":
+          description: Updated document version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentVersion"
+        "400":
+          description: Invalid request
+        "404":
+          description: Not found
+
+  /clients/{id}/documents/{docId}/versions/{versionId}/restore:
+    post:
+      operationId: restoreDocumentVersion
+      tags: [clients]
+      summary: Restore a previous version of a document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: versionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Document after restoration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientDocument"
+        "404":
+          description: Not found
+
+  /clients/assignments/all:
+    get:
+      operationId: listAllClientAssignments
+      tags: [clients]
+      summary: Get all client-staff assignments (admin only)
+      responses:
+        "200":
+          description: List of all assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClientAssignmentRecord"
+
+  /clients/{id}/assignments:
+    get:
+      operationId: getClientAssignments
+      tags: [clients]
+      summary: Get staff assigned to a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of assigned staff
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssignedStaffMember"
+        "404":
+          description: Not found
+    put:
+      operationId: setClientAssignments
+      tags: [clients]
+      summary: Set staff assigned to a client (full replacement)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetClientAssignmentsInput"
+      responses:
+        "200":
+          description: Updated assignments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetClientAssignmentsResult"
+        "404":
+          description: Not found
+
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: List notifications for the current user
+      responses:
+        "200":
+          description: List of notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+
+  /notifications/read:
+    delete:
+      operationId: clearReadNotifications
+      tags: [notifications]
+      summary: Delete all read notifications for the current user
+      responses:
+        "200":
+          description: Read notifications deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClearReadNotificationsResult"
+
+  /notifications/{id}:
+    delete:
+      operationId: deleteNotification
+      tags: [notifications]
+      summary: Delete a notification for the current user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+
+  /notifications/{id}/read:
+    patch:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark a notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated notification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+        "404":
+          description: Not found
+
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Mark all notifications as read for the current user
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarkAllReadResult"
+
+  /notifications/announcements:
+    get:
+      operationId: listSentAnnouncements
+      tags: [notifications]
+      summary: List announcements sent by the current admin
+      responses:
+        "200":
+          description: List of sent announcements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SentAnnouncement"
+        "403":
+          description: Admin access required
+
+  /notifications/announcements/{id}/recipients:
+    get:
+      operationId: getAnnouncementRecipients
+      tags: [notifications]
+      summary: Get the resolved recipient list for a sent announcement (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Resolved recipient list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnouncementRecipientsResult"
+        "403":
+          description: Admin access required
+        "404":
+          description: Announcement not found
+
+  /notifications/announce:
+    post:
+      operationId: sendAnnouncement
+      tags: [notifications]
+      summary: Send a manual message or announcement to specific staff (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnounceInput"
+      responses:
+        "200":
+          description: Announcement sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnounceResult"
+        "400":
+          description: Invalid input
+        "403":
+          description: Admin access required
+
+  /clients/{id}/generate-training:
+    post:
+      operationId: generateClientTraining
+      tags: [clients]
+      summary: Generate a draft training course for a client using AI
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Draft course created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateTrainingResult"
+        "400":
+          description: Client has no documents
+        "404":
+          description: Not found
+
+  /auth/user:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get the currently authenticated user
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '200':
+          description: Auth status resolved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUserEnvelope'
+  /login:
+    get:
+      tags: [Auth]
+      operationId: beginBrowserLogin
+      summary: Start the browser OIDC login flow
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to the OIDC authorization endpoint.
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: handleBrowserLoginCallback
+      summary: Complete the browser OIDC login flow
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to the returnTo path on success or /api/login on failure.
+  /logout:
+    get:
+      tags: [Auth]
+      operationId: logoutBrowserSession
+      summary: Clear the session and begin OIDC logout
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '302':
+          description: Redirect to the OIDC provider logout URL.
+  /mobile-auth/token-exchange:
+    post:
+      tags: [Auth]
+      operationId: exchangeMobileAuthorizationCode
+      summary: Exchange a mobile OIDC code for a session token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MobileTokenExchangeRequest'
+      responses:
+        '200':
+          description: Session created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MobileTokenExchangeSuccess'
+        '400':
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+        '401':
+          description: Token did not contain usable claims.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+        '500':
+          description: Token exchange failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+  /mobile-auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutMobileSession
+      summary: Delete a mobile session token
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Logout processed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutSuccess'
+
+components:
+  parameters:
+    AuthorizationSessionHeader:
+      name: Authorization
+      in: header
+      required: false
+      description: Opaque session token — Bearer <sid>.
+      schema:
+        type: string
+    SessionCookie:
+      name: sid
+      in: cookie
+      required: false
+      description: Browser session cookie.
+      schema:
+        type: string
+  schemas:
+    TrainingSource:
+      type: object
+      required: [label, url, checkedOn]
+      properties:
+        label: { type: string }
+        url: { type: string }
+        checkedOn: { type: string }
+    TopicCourseMapping:
+      type: object
+      required: [courseId, title, status, coverage, evidence, reviewStatus, contentHash, deliveryMode, requiresCompetency, lessonCount, questionCount, guideCharacters]
+      properties:
+        courseId: { type: integer }
+        title: { type: string }
+        status: { type: string }
+        coverage: { type: string, enum: [substantive, partial] }
+        evidence: { type: string }
+        reviewStatus: { type: string, enum: [pending, reviewed, changed] }
+        contentHash: { type: string }
+        reviewedAt: { type: [string, "null"] }
+        deliveryMode: { type: string }
+        requiresCompetency: { type: boolean }
+        lessonCount: { type: integer }
+        questionCount: { type: integer }
+        guideCharacters: { type: integer }
+    TrainingTopic:
+      type: object
+      required: [id, name, category, outcomes, audience, applicability, delivery, requirement, renewalGuidance, sources, mappings, coverageStatus]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        category: { type: string }
+        outcomes: { type: array, items: { type: string } }
+        audience: { type: string }
+        applicability: { type: string }
+        delivery: { type: string, enum: [online, blended, external] }
+        requirement: { type: string }
+        renewalGuidance: { type: string }
+        sources: { type: array, items: { $ref: "#/components/schemas/TrainingSource" } }
+        mappings: { type: array, items: { $ref: "#/components/schemas/TopicCourseMapping" } }
+        coverageStatus: { type: string, enum: [reviewed, pending_review, partial, gap, external] }
+    TopicMappingInput:
+      type: object
+      required: [coverage, evidence, approve, expectedContentHash]
+      properties:
+        coverage: { type: string, enum: [substantive, partial] }
+        evidence: { type: string, minLength: 20, maxLength: 4000 }
+        approve: { type: boolean }
+        expectedContentHash: { type: string, minLength: 1 }
+    CompetencyInput:
+      type: object
+      required: [userId, courseId, revoke]
+      properties:
+        userId: { type: integer }
+        courseId: { type: integer }
+        revoke: { type: boolean }
+        confirmedAt: { type: string, format: date-time }
+        expiresAt: { type: [string, "null"], format: date-time }
+        evidence: { type: string, minLength: 10, maxLength: 1000 }
+        withdrawalReason: { type: string, minLength: 10, maxLength: 1000 }
+    BulkCompetencyInput:
+      type: object
+      required: [courseId, userIds, confirmedAt, evidence, confirmed]
+      properties:
+        courseId: { type: integer, minimum: 1 }
+        userIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
+        confirmedAt: { type: string, format: date }
+        expiresAt: { type: [string, "null"], format: date }
+        evidence: { type: string, minLength: 10, maxLength: 1000 }
+        confirmed: { type: boolean }
+    BulkCompetencyResult:
+      type: object
+      required: [recorded, preserved]
+      properties:
+        recorded: { type: integer }
+        preserved: { type: integer }
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    Course:
+      type: object
+      required: [id, title, category, status, audience, durationMinutes, createdAt]
+      properties:
+        deliveryMode: { type: string, enum: [online, blended, external] }
+        requiresCompetency: { type: boolean }
+        externalUrl: { type: [string, "null"] }
+        topicIds: { type: array, items: { type: string } }
+        contentHash: { type: string }
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        category:
+          type: string
+        status:
+          type: string
+          enum: [draft, published, archived]
+        audience:
+          type: string
+          enum: [all, managers]
+        durationMinutes:
+          type: integer
+        renewalMonths:
+          type: ["integer", "null"]
+        thumbnailUrl:
+          type: ["string", "null"]
+        lessonCount:
+          type: integer
+        enrolledCount:
+          type: integer
+        dueDate:
+          type: ["string", "null"]
+          format: date-time
+        clientId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    CourseInput:
+      type: object
+      required: [title, category, durationMinutes]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        durationMinutes:
+          type: integer
+        renewalMonths:
+          type: ["integer", "null"]
+          minimum: 1
+          maximum: 120
+        thumbnailUrl:
+          type: string
+        dueDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [draft, published, archived]
+        audience:
+          type: string
+          enum: [all, managers]
+
+    CourseUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        durationMinutes:
+          type: integer
+        renewalMonths:
+          type: ["integer", "null"]
+          minimum: 1
+          maximum: 120
+        thumbnailUrl:
+          type: string
+        dueDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [draft, published, archived]
+        audience:
+          type: string
+          enum: [all, managers]
+
+    Lesson:
+      type: object
+      required: [id, courseId, title, orderIndex, contentType, createdAt, workbookRevision, workbookCompleted]
+      properties:
+        id:
+          type: integer
+        courseId:
+          type: integer
+        title:
+          type: string
+        content:
+          type: ["string", "null"]
+        contentType:
+          type: string
+          enum: [text, video, pdf]
+        videoUrl:
+          type: ["string", "null"]
+        orderIndex:
+          type: integer
+        durationMinutes:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        workbook:
+          type: ["string", "null"]
+        workbookRevision:
+          type: string
+          description: Fingerprint of the current workbook text
+        workbookCompleted:
+          type: boolean
+          description: Whether the signed-in learner completed this workbook revision
+        knowledgeCheckCompleted:
+          type: boolean
+          description: Whether the learner passed this lesson's current check or has a historical completed course
+        lessonQuestions:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/LessonQuestion"
+
+    LessonQuestion:
+      type: object
+      required: [question, options]
+      properties:
+        question:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+
+    LessonQuizSubmission:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          items:
+            type: integer
+        progressId:
+          type: integer
+
+    LessonQuizResult:
+      type: object
+      required: [allCorrect, score, total, correct, explanations]
+      properties:
+        allCorrect:
+          type: boolean
+        score:
+          type: integer
+        total:
+          type: integer
+        correct:
+          type: array
+          items:
+            type: boolean
+        explanations:
+          type: array
+          items:
+            type: string
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+        renewalDate:
+          type: ["string", "null"]
+          format: date-time
+
+    LessonWorkbookCompleteInput:
+      type: object
+      required: [progressId, workbookRevision]
+      properties:
+        progressId:
+          type: integer
+        workbookRevision:
+          type: string
+
+    LessonInput:
+      type: object
+      required: [title, contentType, orderIndex]
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+        contentType:
+          type: string
+          enum: [text, video, pdf]
+        videoUrl:
+          type: string
+        orderIndex:
+          type: integer
+        durationMinutes:
+          type: integer
+
+    LessonUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+        workbook:
+          type: ["string", "null"]
+        expectedWorkbook:
+          type: ["string", "null"]
+          description: Required when changing workbook; the workbook value returned when the editor opened it. A mismatch returns 409.
+        contentType:
+          type: string
+          enum: [text, video, pdf]
+        videoUrl:
+          type: string
+        orderIndex:
+          type: integer
+        durationMinutes:
+          type: integer
+
+    Quiz:
+      type: object
+      required: [id, courseId, passingScore, questions]
+      properties:
+        id:
+          type: integer
+        courseId:
+          type: integer
+        passingScore:
+          type: integer
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizQuestion"
+
+    QuizQuestion:
+      type: object
+      required: [id, questionText, options]
+      properties:
+        id:
+          type: integer
+        questionText:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+
+    QuizInput:
+      type: object
+      required: [passingScore, questions]
+      properties:
+        passingScore:
+          type: integer
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizQuestionInput"
+
+    QuizQuestionInput:
+      type: object
+      required: [questionText, options, correctAnswer]
+      properties:
+        questionText:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+        correctAnswer:
+          type: integer
+
+    QuizSubmission:
+      type: object
+      required: [userId, answers]
+      properties:
+        userId:
+          type: integer
+        answers:
+          type: array
+          items:
+            type: integer
+
+    QuizResult:
+      type: object
+      required: [score, passed, totalQuestions, correctAnswers]
+      properties:
+        score:
+          type: integer
+        passed:
+          type: boolean
+        totalQuestions:
+          type: integer
+        correctAnswers:
+          type: integer
+
+    UserSummary:
+      type: object
+      description: Minimal user record returned by the list endpoint. Sensitive PII fields (phone, dateOfBirth, address, hireDate, niNumber, region) are excluded. Use GET /users/{id} for the full record.
+      required: [id, name, email, role, archivedAt, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [admin, trainee]
+        archivedAt:
+          type: ["string", "null"]
+          format: date-time
+        managesCarers:
+          type: boolean
+        jobTitle:
+          type: ["string", "null"]
+        department:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        coursesCompleted:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    User:
+      type: object
+      required: [id, name, email, role, archivedAt, emailNotifications, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [admin, trainee]
+        archivedAt:
+          type: ["string", "null"]
+          format: date-time
+        managesCarers:
+          type: boolean
+        jobTitle:
+          type: ["string", "null"]
+        department:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        dateOfBirth:
+          type: ["string", "null"]
+        address:
+          type: ["string", "null"]
+        hireDate:
+          type: ["string", "null"]
+        niNumber:
+          type: ["string", "null"]
+        region:
+          type: ["string", "null"]
+        emailNotifications:
+          type: boolean
+        coursesCompleted:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    UserInput:
+      type: object
+      required: [name, email, role]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [admin, trainee]
+        managesCarers:
+          type: boolean
+        jobTitle:
+          type: string
+        department:
+          type: string
+        avatarUrl:
+          type: string
+        phone:
+          type: string
+        dateOfBirth:
+          type: string
+        address:
+          type: string
+        hireDate:
+          type: string
+        niNumber:
+          type: string
+        region:
+          type: string
+
+    AccountLoginLock:
+      type: object
+      required: [isLocked, lockedUntil]
+      properties:
+        isLocked:
+          type: boolean
+        lockedUntil:
+          type: string
+          format: date-time
+          nullable: true
+          description: Active account lock expiry, or null if not currently locked
+
+    TemporaryPinInput:
+      type: object
+      required: [newPin]
+      properties:
+        newPin:
+          type: string
+          minLength: 4
+          maxLength: 20
+
+    UserUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [admin, trainee]
+        managesCarers:
+          type: boolean
+        jobTitle:
+          type: string
+        department:
+          type: string
+        avatarUrl:
+          type: string
+        phone:
+          type: string
+        dateOfBirth:
+          type: string
+        address:
+          type: string
+        hireDate:
+          type: string
+        niNumber:
+          type: string
+        region:
+          type: string
+
+    EmailNotificationPreference:
+      type: object
+      required: [emailNotifications]
+      properties:
+        emailNotifications:
+          type: boolean
+
+    EmailNotificationPreferenceUpdate:
+      type: object
+      required: [emailNotifications]
+      properties:
+        emailNotifications:
+          type: boolean
+
+    Progress:
+      type: object
+      required: [id, userId, courseId, status, progressPercent, updatedAt]
+      properties:
+        requirementsMet: { type: boolean }
+        requirementStatus: { type: string, enum: [not_completed, knowledge_only, evidence_required, verified] }
+        competencyConfirmedAt: { type: [string, "null"], format: date-time }
+        competencyExpiresAt: { type: [string, "null"], format: date-time }
+        competencyEvidence: { type: [string, "null"] }
+        competencyHistory:
+          type: array
+          items: { $ref: "#/components/schemas/CompetencyHistoryItem" }
+        retakeRequired: { type: boolean }
+        retakeReason: { type: [string, "null"] }
+        retakeFlaggedAt: { type: [string, "null"], format: date-time }
+        retakeClearedAt: { type: [string, "null"], format: date-time }
+        originalCompletedAt: { type: [string, "null"], format: date-time }
+        originalQuizScore: { type: ["integer", "null"] }
+        id:
+          type: integer
+        userId:
+          type: integer
+        courseId:
+          type: integer
+        status:
+          type: string
+          enum: [not_started, in_progress, completed]
+        progressPercent:
+          type: integer
+        lastLessonId:
+          type: ["integer", "null"]
+        quizScore:
+          type: ["integer", "null"]
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+        renewalDate:
+          type: ["string", "null"]
+          format: date-time
+        completionSource:
+          type: ["string", "null"]
+        externalEvidence:
+          type: ["string", "null"]
+        externalRecordedBy:
+          type: ["integer", "null"]
+        externalRecordedAt:
+          type: ["string", "null"]
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CompetencyHistoryItem:
+      type: object
+      required: [id, action]
+      properties:
+        id: { type: integer }
+        action: { type: string, enum: [assessment, reassessment, revocation] }
+        assessedAt: { type: [string, "null"], format: date-time }
+        reviewDate: { type: [string, "null"], format: date-time }
+        evidence: { type: [string, "null"] }
+        withdrawalReason: { type: [string, "null"] }
+        recordedBy: { type: ["integer", "null"] }
+        recordedByName: { type: [string, "null"] }
+        recordedAt: { type: [string, "null"], format: date-time }
+
+    BulkCompletionInput:
+      type: object
+      required: [userId, courseIds, completedOn, note, confirmed]
+      properties:
+        userId:
+          type: integer
+          minimum: 1
+        courseIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+        completedOn:
+          type: string
+          format: date
+        note:
+          type: string
+          minLength: 3
+          maxLength: 350
+        confirmed:
+          type: boolean
+    BulkCompletionResult:
+      type: object
+      required: [recorded, preserved, courses]
+      properties:
+        recorded:
+          type: integer
+        preserved:
+          type: integer
+        courses:
+          type: array
+          items:
+            $ref: "#/components/schemas/BulkCompletionCourseResult"
+    BulkCompletionCourseResult:
+      type: object
+      required: [courseId, title, outcome]
+      properties:
+        courseId:
+          type: integer
+        title:
+          type: string
+        outcome:
+          type: string
+          enum: [recorded, preserved]
+    BulkCompletionDeclaration:
+      type: object
+      required: [id, userId, completedOn, note, recordedBy, recordedByName, recordedAt, reversedAt, reversedByName, reversalReason, courses]
+      properties:
+        id: { type: integer }
+        userId: { type: integer }
+        completedOn: { type: string }
+        note: { type: string }
+        recordedBy: { type: integer }
+        recordedByName: { type: ["string", "null"] }
+        recordedAt: { type: string, format: date-time }
+        reversedAt: { type: ["string", "null"], format: date-time }
+        reversedByName: { type: ["string", "null"] }
+        reversalReason: { type: ["string", "null"] }
+        courses:
+          type: array
+          items: { $ref: "#/components/schemas/BulkCompletionCorrectionCourse" }
+    BulkCompletionCorrectionCourse:
+      type: object
+      required: [courseId, title, eligible, outcome, previousStatus, previousPercent]
+      properties:
+        courseId: { type: integer }
+        title: { type: string }
+        eligible: { type: boolean }
+        outcome: { type: string, enum: [eligible, changed, reversed, preserved] }
+        previousStatus: { type: string }
+        previousPercent: { type: integer }
+    BulkCompletionReversalInput:
+      type: object
+      required: [confirmed, reason, courseIds]
+      properties:
+        confirmed: { type: boolean }
+        reason: { type: string, minLength: 10, maxLength: 1000 }
+        courseIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
+    BulkCompletionReversalResult:
+      type: object
+      required: [reversed, preserved]
+      properties:
+        reversed: { type: integer }
+        preserved: { type: integer }
+    ExternalCompletionInput:
+      type: object
+      required: [userId, courseId, completedOn, evidence]
+      properties:
+        userId:
+          type: integer
+          minimum: 1
+        courseId:
+          type: integer
+          minimum: 1
+        completedOn:
+          type: string
+          format: date
+        renewOn:
+          type: ["string", "null"]
+          format: date
+        evidence:
+          type: string
+          minLength: 3
+          maxLength: 500
+
+    MarkCourseCompleteInput:
+      type: object
+      properties:
+        quizScore:
+          type: integer
+
+    ProgressInput:
+      type: object
+      required: [userId, courseId, progressPercent]
+      properties:
+        userId:
+          type: integer
+        courseId:
+          type: integer
+        progressPercent:
+          type: integer
+        lastLessonId:
+          type: integer
+        status:
+          type: string
+          enum: [not_started, in_progress, completed]
+
+    DashboardSummary:
+      type: object
+      required: [totalUsers, totalCourses, completionsThisMonth, averageCompletionRate, activeTrainees]
+      properties:
+        totalUsers:
+          type: integer
+        totalCourses:
+          type: integer
+        completionsThisMonth:
+          type: integer
+        averageCompletionRate:
+          type: number
+        activeTrainees:
+          type: integer
+
+    ActivityItem:
+      type: object
+      required: [id, userId, userName, action, courseName, timestamp]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        userName:
+          type: string
+        action:
+          type: string
+        courseName:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    CourseCompletionStat:
+      type: object
+      required: [courseId, courseName, enrolled, completed, completionRate]
+      properties:
+        courseId:
+          type: integer
+        courseName:
+          type: string
+        enrolled:
+          type: integer
+        completed:
+          type: integer
+        completionRate:
+          type: number
+
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl, role, name, localUserId]
+      properties:
+        id:
+          type: string
+        email:
+          type: [string, 'null']
+          format: email
+        firstName:
+          type: [string, 'null']
+        lastName:
+          type: [string, 'null']
+        profileImageUrl:
+          type: [string, 'null']
+        role:
+          type: string
+          enum: [admin, trainee]
+        name:
+          type: string
+        localUserId:
+          type: integer
+
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: '#/components/schemas/AuthUser'
+            - type: 'null'
+
+    MobileTokenExchangeRequest:
+      type: object
+      required: [code, code_verifier, redirect_uri, state]
+      properties:
+        code:
+          type: string
+          minLength: 1
+        code_verifier:
+          type: string
+          minLength: 1
+        redirect_uri:
+          type: string
+          minLength: 1
+          format: uri
+        state:
+          type: string
+          minLength: 1
+        nonce:
+          type: string
+          minLength: 1
+
+    MobileTokenExchangeSuccess:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+
+    LogoutSuccess:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          const: true
+
+    AuthError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    Client:
+      type: object
+      required: [id, name, stalenessThresholdDays, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        dateOfBirth:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        stalenessThresholdDays:
+          type: ["integer", "null"]
+          enum: [30, 60, 90, 180, null]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        lastDocumentUpdatedAt:
+          type: ["string", "null"]
+          format: date-time
+
+    ClientInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        dateOfBirth:
+          type: string
+        notes:
+          type: string
+    ClientUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        dateOfBirth:
+          type: string
+        notes:
+          type: string
+        stalenessThresholdDays:
+          type: ["integer", "null"]
+          enum: [30, 60, 90, 180, null]
+
+    ClientDocument:
+      type: object
+      required: [id, clientId, documentType, label, content, orderIndex, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        clientId:
+          type: integer
+        documentType:
+          type: string
+          enum: [care_plan, risk_assessment]
+        label:
+          type: string
+        content:
+          type: string
+        orderIndex:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ClientDocumentInput:
+      type: object
+      required: [documentType, label]
+      properties:
+        documentType:
+          type: string
+          enum: [care_plan, risk_assessment]
+        label:
+          type: string
+        content:
+          type: string
+        orderIndex:
+          type: integer
+
+    ClientDocumentUpdate:
+      type: object
+      properties:
+        label:
+          type: string
+        content:
+          type: string
+        orderIndex:
+          type: integer
+        versionLabel:
+          type: string
+          maxLength: 200
+
+    ClientDetail:
+      type: object
+      required: [id, name, stalenessThresholdDays, createdAt, updatedAt, documents]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        dateOfBirth:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        stalenessThresholdDays:
+          type: ["integer", "null"]
+          enum: [30, 60, 90, 180, null]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClientDocument"
+
+    DocumentVersionSummary:
+      type: object
+      required: [id, documentId, clientId, label, savedAt]
+      properties:
+        id:
+          type: integer
+        documentId:
+          type: integer
+        clientId:
+          type: integer
+        label:
+          type: string
+        savedAt:
+          type: string
+          format: date-time
+
+    DocumentVersion:
+      type: object
+      required: [id, documentId, clientId, label, content, savedAt]
+      properties:
+        id:
+          type: integer
+        documentId:
+          type: integer
+        clientId:
+          type: integer
+        label:
+          type: string
+        content:
+          type: string
+        savedAt:
+          type: string
+          format: date-time
+
+    DocumentVersionNoteUpdate:
+      type: object
+      required: [label]
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    DocumentVersionRetention:
+      type: object
+      required: [maxDocumentVersions]
+      properties:
+        maxDocumentVersions:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+
+    DocumentVersionRetentionUpdate:
+      type: object
+      required: [maxDocumentVersions]
+      properties:
+        maxDocumentVersions:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+
+    ExpiryReminderWindow:
+      type: object
+      required: [expiryReminderDays]
+      properties:
+        expiryReminderDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+
+    ExpiryReminderWindowUpdate:
+      type: object
+      required: [expiryReminderDays]
+      properties:
+        expiryReminderDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+
+    GenerateTrainingResult:
+      type: object
+      required: [courseId]
+      properties:
+        courseId:
+          type: integer
+
+    ClientAssignmentRecord:
+      type: object
+      required: [clientId, userId]
+      properties:
+        clientId:
+          type: integer
+        userId:
+          type: integer
+
+    AssignedStaffMember:
+      type: object
+      required: [id, name, role]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, trainee]
+        jobTitle:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+
+    SetClientAssignmentsInput:
+      type: object
+      required: [userIds]
+      properties:
+        userIds:
+          type: array
+          items:
+            type: integer
+
+    SetClientAssignmentsResult:
+      type: object
+      required: [clientId, userIds, notifiedCount]
+      properties:
+        clientId:
+          type: integer
+        userIds:
+          type: array
+          items:
+            type: integer
+        notifiedCount:
+          type: integer
+          description: Number of newly assigned staff who received a notification
+
+    Notification:
+      type: object
+      required: [id, userId, type, title, message, read, createdAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        type:
+          type: string
+        title:
+          type: string
+        message:
+          type: string
+        read:
+          type: boolean
+        metadata:
+          type: object
+          nullable: true
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+
+    MarkAllReadResult:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+
+    ClearReadNotificationsResult:
+      type: object
+      required: [success, deletedCount]
+      properties:
+        success:
+          type: boolean
+        deletedCount:
+          type: integer
+          description: Number of read notifications deleted
+
+    AnnounceInput:
+      type: object
+      required: [title, message, recipientIds]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        recipientIds:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+
+    AnnounceResult:
+      type: object
+      required: [notifiedCount]
+      properties:
+        notifiedCount:
+          type: integer
+
+    AnnouncementRecipient:
+      type: object
+      required: [id, name, active]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        active:
+          type: boolean
+          description: False when the original recipient account has since been deleted
+
+    AnnouncementRecipientsResult:
+      type: object
+      required: [recipients]
+      properties:
+        recipients:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnnouncementRecipient"
+
+    SentAnnouncement:
+      type: object
+      required: [id, senderId, title, message, recipientCount, recipientIds, createdAt]
+      properties:
+        id:
+          type: integer
+        senderId:
+          type: integer
+        title:
+          type: string
+        message:
+          type: string
+        recipientCount:
+          type: integer
+        recipientIds:
+          type: array
+          items:
+            type: integer
+        createdAt:
+          type: string
+          format: date-time
