@@ -22,8 +22,6 @@ export async function backfillDefaultPins(): Promise<void> {
 
   logger.info({ count: usersWithoutPin.length }, "PIN backfill: assigning per-user random PINs to accounts without one");
 
-  const generated: Array<{ userId: number; name: string; pin: string }> = [];
-
   for (const user of usersWithoutPin) {
     const pin = generateRandomPin();
     const pinHash = await bcrypt.hash(pin, 10);
@@ -31,16 +29,7 @@ export async function backfillDefaultPins(): Promise<void> {
       .update(usersTable)
       .set({ pinHash, requiresPinChange: true })
       .where(eq(usersTable.id, user.id));
-    generated.push({ userId: user.id, name: user.name, pin });
   }
 
-  process.stdout.write("\n=== PIN BACKFILL — INITIAL CREDENTIALS ===\n");
-  process.stdout.write("Distribute each PIN to the corresponding user via a secure out-of-band channel.\n");
-  process.stdout.write("Users will be prompted to set a personal PIN on first login.\n\n");
-  for (const entry of generated) {
-    process.stdout.write(`  User ID ${entry.userId} (${entry.name}): ${entry.pin}\n`);
-  }
-  process.stdout.write("\n==========================================\n\n");
-
-  logger.info({ count: usersWithoutPin.length }, "PIN backfill complete — initial PINs written to stdout above; restrict access to server console output");
+  logger.info({ count: usersWithoutPin.length }, "PIN backfill complete — managers can reset a PIN from the staff profile");
 }

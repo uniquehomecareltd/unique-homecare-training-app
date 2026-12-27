@@ -1,5 +1,4 @@
 import express, { type Express } from "express";
-import cors from "cors";
 import pinoHttp from "pino-http";
 import session from "express-session";
 import path from "node:path";
@@ -55,12 +54,6 @@ export function createApp(sessionSecret: string): Express {
           };
         },
       },
-    }),
-  );
-  app.use(
-    cors({
-      origin: true,
-      credentials: true,
     }),
   );
   app.use("/api/admin/import-replit", (req, res, next) => {
