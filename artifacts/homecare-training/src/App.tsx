@@ -19,6 +19,7 @@ import CertificateAuditPage from "@/pages/admin/certificates";
 import RetakeSignOffsPage from "@/pages/admin/retake-sign-offs";
 import AdminClients from "@/pages/admin/clients/index";
 import AdminClientDetail from "@/pages/admin/clients/[id]";
+import ImportReplitPage from "@/pages/admin/import-replit";
 import TrainingMatrix from "@/pages/training-matrix";
 import SelectUserPage from "@/pages/select-user";
 import MyTrainingPage from "@/pages/my-training";
@@ -49,6 +50,7 @@ function AdminRouter({ userId, onSignOut }: { userId: number; onSignOut: () => v
         <Route path="/admin/certificates" component={CertificateAuditPage} />
         <Route path="/admin/retake-sign-offs" component={RetakeSignOffsPage} />
         <Route path="/admin/clients" component={AdminClients} />
+        <Route path="/admin/import-replit" component={ImportReplitPage} />
         <Route path="/admin/clients/:id">
           {(params) => <AdminClientDetail params={params as { id: string }} />}
         </Route>

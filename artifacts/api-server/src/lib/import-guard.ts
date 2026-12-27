@@ -74,7 +74,20 @@ export async function authorizeImportRequest(req: Request): Promise<
   if (await tooManyImportFailures(req)) {
     return { ok: false, status: 429, error: "Too many failed import attempts. Try again later." };
   }
-  if (!importTokenMatches(req.header("x-import-token") ?? undefined)) {
+  return authorizeImportToken(req, req.header("x-import-token") ?? undefined);
+}
+
+export async function authorizeImportToken(req: Request, token: string | undefined): Promise<
+  | { ok: true }
+  | { ok: false; status: 401 | 410 | 429; error: string }
+> {
+  if (importExpired()) {
+    return { ok: false, status: 410, error: "This import route has expired." };
+  }
+  if (await tooManyImportFailures(req)) {
+    return { ok: false, status: 429, error: "Too many failed import attempts. Try again later." };
+  }
+  if (!importTokenMatches(token)) {
     await recordImportFailure(req);
     return { ok: false, status: 401, error: "Unauthorized" };
   }

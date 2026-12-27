@@ -58,7 +58,13 @@ export function createApp(sessionSecret: string): Express {
       },
     }),
   );
-  app.use("/api/admin/import-replit", express.json({ limit: "32mb" }));
+  app.use("/api/admin/import-replit", (req, res, next) => {
+    if ((req.header("content-type") ?? "").includes("multipart/form-data")) {
+      next();
+      return;
+    }
+    express.json({ limit: "32mb" })(req, res, next);
+  });
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
 
@@ -101,6 +107,11 @@ export function createApp(sessionSecret: string): Express {
           outcome: "Manager session required",
         });
         res.status(401).json({ error: "Manager session required" });
+        return;
+      }
+      const contentType = req.header("content-type") ?? "";
+      if (!req.header("x-import-token") && contentType.includes("multipart/form-data")) {
+        next();
         return;
       }
       const auth = await authorizeImportRequest(req);
