@@ -8,6 +8,8 @@ import { logger } from "./lib/logger";
 import { DatabaseSessionStore } from "./lib/database-session-store";
 import importReplitRouter from "./routes/import-replit";
 import { authorizeImportRequest, writeImportAudit } from "./lib/import-guard";
+import { and, eq, isNull } from "drizzle-orm";
+import { db, usersTable } from "@workspace/db";
 
 function frontendDistDir(): string | null {
   const candidates = [
@@ -56,22 +58,7 @@ export function createApp(sessionSecret: string): Express {
       },
     }),
   );
-  app.use("/api/admin/import-replit", (req, res, next) => {
-    void authorizeImportRequest(req).then(async (auth) => {
-      if (!auth.ok) {
-        await writeImportAudit({
-          req,
-          dryRun: null,
-          statusCode: auth.status,
-          outcome: auth.error,
-        });
-        res.status(auth.status).json({ error: auth.error });
-        return;
-      }
-      next();
-    }).catch(next);
-  });
-  app.use("/api/admin/import-replit", express.json({ limit: "32mb" }), importReplitRouter);
+  app.use("/api/admin/import-replit", express.json({ limit: "32mb" }));
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
 
@@ -90,6 +77,47 @@ export function createApp(sessionSecret: string): Express {
       },
     }),
   );
+
+  app.use("/api/admin/import-replit", (req, res, next) => {
+    void (async () => {
+      if (!req.session.userId) {
+        await writeImportAudit({
+          req,
+          dryRun: null,
+          statusCode: 401,
+          outcome: "Authentication required",
+        });
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
+      const [user] = await db.select({ role: usersTable.role })
+        .from(usersTable)
+        .where(and(eq(usersTable.id, req.session.userId), isNull(usersTable.archivedAt)));
+      if (!user || user.role !== "admin") {
+        await writeImportAudit({
+          req,
+          dryRun: null,
+          statusCode: 401,
+          outcome: "Manager session required",
+        });
+        res.status(401).json({ error: "Manager session required" });
+        return;
+      }
+      const auth = await authorizeImportRequest(req);
+      if (!auth.ok) {
+        await writeImportAudit({
+          req,
+          dryRun: null,
+          statusCode: auth.status,
+          outcome: auth.error,
+        });
+        res.status(auth.status).json({ error: auth.error });
+        return;
+      }
+      next();
+    })().catch(next);
+  });
+  app.use("/api/admin/import-replit", importReplitRouter);
 
   app.use("/api", router);
 

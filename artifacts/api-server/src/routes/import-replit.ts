@@ -10,10 +10,35 @@ import {
   markImportCompleted,
   writeImportAudit,
 } from "../lib/import-guard";
+import { and, eq, isNull } from "drizzle-orm";
+import { db, usersTable } from "@workspace/db";
 
 const router = Router();
 
 async function requireImportAccess(req: Request, res: Response, next: NextFunction): Promise<void> {
+  if (!req.session.userId) {
+    await writeImportAudit({
+      req,
+      dryRun: null,
+      statusCode: 401,
+      outcome: "Authentication required",
+    });
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  const [user] = await db.select({ role: usersTable.role })
+    .from(usersTable)
+    .where(and(eq(usersTable.id, req.session.userId), isNull(usersTable.archivedAt)));
+  if (!user || user.role !== "admin") {
+    await writeImportAudit({
+      req,
+      dryRun: null,
+      statusCode: 401,
+      outcome: "Manager session required",
+    });
+    res.status(401).json({ error: "Manager session required" });
+    return;
+  }
   const auth = await authorizeImportRequest(req);
   if (!auth.ok) {
     await writeImportAudit({
