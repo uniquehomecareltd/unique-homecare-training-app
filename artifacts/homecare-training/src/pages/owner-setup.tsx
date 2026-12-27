@@ -16,6 +16,7 @@ export default function OwnerSetupPage() {
     fetch("/api/owner-setup/status", { credentials: "include" })
       .then(async (res) => {
         const body = await res.json().catch(() => ({} as { error?: string; available?: boolean; completed?: boolean; expired?: boolean }));
+        if (res.status === 403) throw new Error(body.error ?? "Only the app owner can use owner setup.");
         if (!res.ok) throw new Error(body.error ?? "Could not check owner setup.");
         if (body.available) {
           setStatus("ready");
@@ -27,6 +28,7 @@ export default function OwnerSetupPage() {
       })
       .catch((err: unknown) => {
         setStatus("closed");
+        setMessage("");
         setError(err instanceof Error ? err.message : "Could not check owner setup.");
       });
   }, []);
@@ -69,7 +71,7 @@ export default function OwnerSetupPage() {
         </div>
         <div className="text-center mb-6">
           <h1 className="text-2xl font-serif font-bold text-foreground mb-1">Owner setup</h1>
-          <p className="text-sm text-muted-foreground">{message}</p>
+          {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}
         </div>
         {status === "ready" && (
           <form onSubmit={handleSubmit} className="space-y-4">

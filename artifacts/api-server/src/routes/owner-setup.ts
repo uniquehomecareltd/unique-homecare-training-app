@@ -2,7 +2,8 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, usersTable } from "@workspace/db";
-import { getIdentity } from "../../../../cursor/identity";
+import { getIdentity, type Identity } from "../../../../cursor/identity";
+import { isAppOwner } from "../lib/owner-setup-auth";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -26,13 +27,39 @@ async function writeAudit(viewerSub: string | null, outcome: string, ownerUserId
   );
 }
 
-router.get("/status", async (req, res) => {
-  const identity = await getIdentity(req);
+function viewerSub(identity: Identity): string | null {
+  return identity.verified ? identity.sub : null;
+}
+
+async function requireAppOwner(
+  identity: Identity,
+  res: { status: (code: number) => { json: (body: unknown) => void } },
+): Promise<boolean> {
   if (!identity.verified || identity.kind !== "person") {
+    await writeAudit(viewerSub(identity), "unauthenticated", null);
     res.status(401).json({ error: "Sign in to Grok Build to continue." });
+    return false;
+  }
+  if (!isAppOwner(identity)) {
+    await writeAudit(identity.sub, "forbidden_not_owner", null);
+    res.status(403).json({ error: "Only the app owner can use owner setup." });
+    return false;
+  }
+  return true;
+}
+
+router.get("/status", async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const identity = await getIdentity(req);
+  if (!(await requireAppOwner(identity, res))) {
     return;
   }
   const state = await setupState();
+  await writeAudit(
+    identity.verified ? identity.sub : null,
+    state.completed ? "status_completed" : state.expired ? "status_expired" : "status_available",
+    null,
+  );
   res.json({
     available: !state.completed && !state.expired,
     completed: state.completed,
@@ -42,10 +69,12 @@ router.get("/status", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
   const identity = await getIdentity(req);
+  if (!(await requireAppOwner(identity, res))) {
+    return;
+  }
   if (!identity.verified || identity.kind !== "person") {
-    await writeAudit(null, "unauthenticated", null);
-    res.status(401).json({ error: "Sign in to Grok Build to continue." });
     return;
   }
   if (identity.stage === "preview") {
