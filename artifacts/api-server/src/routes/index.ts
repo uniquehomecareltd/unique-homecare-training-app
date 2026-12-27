@@ -14,11 +14,13 @@ import notificationsRouter from "./notifications";
 import settingsRouter from "./settings";
 import trainingTopicsRouter from "./training-topics";
 import governanceRouter from "./governance";
+import ownerSetupRouter from "./owner-setup";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use("/auth", authRouter);
+router.use("/owner-setup", ownerSetupRouter);
 router.use("/storage", storageRouter);
 router.use("/courses", coursesRouter);
 router.use("/courses/:courseId/lessons", lessonsRouter);

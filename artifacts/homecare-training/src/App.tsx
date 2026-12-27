@@ -27,6 +27,7 @@ import NotificationSettingsPage from "@/pages/notification-settings";
 import ChangePinPage from "@/pages/change-pin";
 import WelcomePage from "@/pages/welcome";
 import InvitePage from "@/pages/invite";
+import OwnerSetupPage from "@/pages/owner-setup";
 import { useCurrentUser } from "@/hooks/use-current-user";
 
 const queryClient = new QueryClient();
@@ -93,6 +94,10 @@ function AppRouter() {
         <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" />
       </div>
     );
+  }
+
+  if (window.location.pathname.replace(/\/$/, "") === "/owner-setup") {
+    return <OwnerSetupPage />;
   }
 
   const inviteMatch = window.location.pathname.match(/\/invite\/([^/]+)$/);
